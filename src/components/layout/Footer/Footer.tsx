@@ -11,6 +11,7 @@ const MUTED = '#A89A85';
 
 const quickLinks = [
   { label: 'Home', href: '/' },
+  { label: 'Menu', href: '/menu' },
   { label: 'FAQs', href: '/faqs' },
 ];
 
