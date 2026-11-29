@@ -13,7 +13,9 @@ import {
   useMediaQuery,
 } from '@mui/material';
 import Image from 'next/image';
-import { IconTrash, IconPlus, IconMinus, IconX } from '@tabler/icons-react';
+import { IconTrash, IconPlus, IconMinus, IconX, IconPencil } from '@tabler/icons-react';
+import FoodDetailsDialog from '@/components/dialogs/FoodDetailsDialog';
+import { getCart } from '@/lib/localStorageCart';
 import VegIndicator from '@/components/common/VegIndicator';
 import { CartItem } from '@/types/cart';
 import { useCart } from '@/contexts/CartContext';
@@ -30,7 +32,12 @@ interface CartItemCardProps {
 export default function CartItemCard({ item }: CartItemCardProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const { updateCartItem, removeCartItem } = useCart();
+  const { updateCartItem, removeCartItem, refreshCart } = useCart();
+  const [editing, setEditing] = useState(false);
+  const f = item.foodItem;
+  // something to change besides the quantity
+  const canEdit = Boolean(f.hasCombo || (f.portions && f.portions.length > 1) || f.hasSpiceLevel || f.isEcoFriendlyContainer || f.allowInstructions);
+  const storedLine = editing ? getCart().days[item.day]?.items[item._id] : undefined;
 
   const [loadingAction, setLoadingAction] = useState<'increment' | 'decrement' | 'remove' | null>(
     null
@@ -315,6 +322,23 @@ export default function CartItemCard({ item }: CartItemCardProps) {
                 )}
               </Box>
 
+              {canEdit && (
+                <Box
+                  component="button"
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  aria-label={`Edit ${f.name}`}
+                  sx={{
+                    display: 'inline-flex', alignItems: 'center', gap: 0.5, px: 1.25, height: 34, borderRadius: 999, cursor: 'pointer',
+                    border: '1px solid #E4D6BC', backgroundColor: '#FFFEFB', color: '#6B4A12', font: 'inherit', fontWeight: 600, fontSize: '0.85rem',
+                    '&:hover': { backgroundColor: '#F7F0E3' }, '&:focus-visible': { outline: '2px solid #8A6420', outlineOffset: 2 },
+                  }}
+                >
+                  <IconPencil size={15} />
+                  Edit
+                </Box>
+              )}
+
               {/* Quantity Controls */}
               <Box
                 sx={{
@@ -411,6 +435,15 @@ export default function CartItemCard({ item }: CartItemCardProps) {
           </Box>
         </Box>
       </CardContent>
+      {storedLine && (
+        <FoodDetailsDialog
+          open={editing}
+          onClose={() => setEditing(false)}
+          foodItem={storedLine.foodItem as unknown as FoodItem}
+          editLine={{ day: item.day, line: storedLine }}
+          refreshCart={() => { void refreshCart(); }}
+        />
+      )}
     </Card>
   );
 }
