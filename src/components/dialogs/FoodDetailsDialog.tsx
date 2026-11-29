@@ -7,8 +7,6 @@ import {
   Box,
   Typography,
   IconButton,
-  Checkbox,
-  FormControlLabel,
   Button,
   TextField,
   useMediaQuery,
@@ -26,7 +24,8 @@ import { INSTRUCTIONS_MAX, cleanItemInstructions } from '@/lib/itemInstructions'
 import VegIndicator from '@/components/common/VegIndicator';
 import * as localCart from '@/lib/localStorageCart';
 import { generateAvailableDatesFromAPI, DayOption } from '@/lib/dayAvailabilityClient';
-import { IconX, IconMinus, IconPlus } from '@tabler/icons-react';
+import { IconX, IconMinus, IconPlus, IconRecycle, IconCheck } from '@tabler/icons-react';
+import type { LocalCartItem } from '@/types/localCart';
 import { useHeader } from '@/contexts/HeaderContext';
 import { AllergenContains } from '@/components/common/AllergenRow';
 import { cleanAllergens } from '@/lib/allergens';
@@ -80,6 +79,8 @@ interface FoodDetailsDialogProps {
   foodItemsByCategory?: CategoryDisplay[];
   dayGroup?: any; // Add dayGroup to receive the correct day context from the parent
   availableDates?: DayOption[];
+  /** cart "Edit": change this line's options in place (same quantity and day) */
+  editLine?: { day: DayType; line: LocalCartItem };
 }
 
 /** the sheet rises from the bottom on phones */
@@ -100,6 +101,7 @@ export default function FoodDetailsDialog({
   foodItemsByCategory = [],
   dayGroup,
   availableDates = [],
+  editLine,
 }: FoodDetailsDialogProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
@@ -133,6 +135,17 @@ export default function FoodDetailsDialog({
   useEffect(() => {
     if (!open || !foodItem) return;
 
+    if (editLine) {
+      const l = editLine.line;
+      setComboSelections(l.comboSelections ?? {});
+      setSelectedSpiceLevel(foodItem.hasSpiceLevel && l.selectedSpiceLevel ? String(l.selectedSpiceLevel) : '');
+      setUseEcoContainer(Boolean(l.isEcoFriendlyContainer));
+      const idx = l.selectedPortion && foodItem.portions?.length ? foodItem.portions.indexOf(l.selectedPortion) : 0;
+      setSelectedPortion(idx >= 0 ? idx : 0);
+      setInstructions(l.notes ?? '');
+      return;
+    }
+
     if (currentQuantity > 0 && dayGroup) {
       const dayName = dayGroup.day as DayType;
       const cartItem = localCart.getFirstLineForFoodOnDay(dayName, foodItem._id);
@@ -165,7 +178,7 @@ export default function FoodDetailsDialog({
     // one instruction per item per day: when the item is already in the cart for this day, show what was written
     const earlier = dayGroup?.day ? localCart.getLinesForFoodOnDay(dayGroup.day as DayType, foodItem._id).find((line) => line.notes)?.notes : undefined;
     setInstructions(earlier ?? '');
-  }, [open, foodItem, currentQuantity, dayGroup, ecoPreselect]);
+  }, [open, foodItem, currentQuantity, dayGroup, ecoPreselect, editLine]);
 
   // Re-initialize combo selections when foodItem changes (for new items)
   useEffect(() => {
@@ -523,6 +536,13 @@ export default function FoodDetailsDialog({
       portionPrices: foodItem.portionPrices
     });
 
+    if (editLine) {
+      localCart.replaceLine(editLine.day, editLine.line.lineId, foodItem, customizations);
+      refreshCart?.();
+      onClose();
+      return;
+    }
+
     if (targetDayGroup) {
       // For day-wise categories, auto-add to the designated day
       handleAddToDayWiseCategory(foodItem, targetDayGroup, customizations);
@@ -724,31 +744,31 @@ export default function FoodDetailsDialog({
           )}
           {/* Eco-Friendly Container: last thing in the form */}
           {foodItem.isEcoFriendlyContainer && (
-            <Box sx={{ mt: 1, mb: 1 }}>
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    checked={useEcoContainer}
-                    onChange={(e) => setUseEcoContainer(e.target.checked)}
-                    sx={{
-                      color: '#CBBFA9',
-                      '&.Mui-checked': {
-                        color: '#8A6420',
-                      },
-                    }}
-                  />
-                }
-                label={
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Typography>Eco-friendly container</Typography>
-                    {foodItem.ecoContainerCharge && (
-                      <Typography sx={{ color: '#8A6420', fontWeight: 600 }}>
-                        +${foodItem.ecoContainerCharge.toFixed(2)}
-                      </Typography>
-                    )}
-                  </Box>
-                }
-              />
+            <Box
+              component="button"
+              type="button"
+              role="checkbox"
+              aria-checked={useEcoContainer}
+              onClick={() => setUseEcoContainer((v) => !v)}
+              sx={{
+                mt: 1, mb: 1, width: '100%', display: 'flex', alignItems: 'center', gap: 1.5, p: 1.75, textAlign: 'left',
+                font: 'inherit', cursor: 'pointer', borderRadius: '16px',
+                border: '2px solid', borderColor: useEcoContainer ? '#2E7D32' : '#A5D6A7',
+                backgroundColor: useEcoContainer ? '#E8F5E9' : '#F4FBF4',
+                transition: 'background-color 0.2s ease, border-color 0.2s ease',
+                '&:focus-visible': { outline: '2px solid #2E7D32', outlineOffset: 2 },
+              }}
+            >
+              <Box sx={{ width: 40, height: 40, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', backgroundColor: useEcoContainer ? '#2E7D32' : '#C8E6C9', color: useEcoContainer ? '#fff' : '#2E7D32' }}>
+                <IconRecycle size={22} />
+              </Box>
+              <Typography sx={{ flex: 1, fontWeight: 700, color: '#1B5E20', fontSize: '1rem' }}>Eco-friendly container</Typography>
+              {foodItem.ecoContainerCharge ? (
+                <Typography sx={{ color: '#1B5E20', fontWeight: 700 }}>+${foodItem.ecoContainerCharge.toFixed(2)}</Typography>
+              ) : null}
+              <Box sx={{ width: 26, height: 26, borderRadius: '8px', flexShrink: 0, display: 'grid', placeItems: 'center', border: '2px solid #2E7D32', backgroundColor: useEcoContainer ? '#2E7D32' : '#fff', color: '#fff' }}>
+                {useEcoContainer && <IconCheck size={18} stroke={3} />}
+              </Box>
             </Box>
           )}
 
@@ -770,7 +790,7 @@ export default function FoodDetailsDialog({
             boxShadow: '0 -12px 24px -16px rgba(60, 35, 10, 0.25)',
           }}
         >
-          {quantity === 0 ? (
+          {editLine || quantity === 0 ? (
             <Button
               variant="contained"
               onClick={handleAddToCart}
@@ -795,7 +815,7 @@ export default function FoodDetailsDialog({
                 },
               }}
             >
-              Add to Cart
+              {editLine ? 'Save changes' : 'Add to Cart'}
             </Button>
           ) : (
             <Box

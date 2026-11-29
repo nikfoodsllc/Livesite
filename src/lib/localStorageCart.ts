@@ -322,6 +322,48 @@ export function addItem(
   return cart;
 }
 
+/**
+ * Edit one cart line in place (cart "Edit"): new options, same quantity and day. If another line of the same item now has
+ * exactly the same options, the two are merged. Writes the special instruction as given (empty clears it for that item that day).
+ */
+export function replaceLine(day: DayType, lineId: string, foodItem: FoodItem, customizations: CartCustomizations = {}): LocalCart {
+  const cart = getCart();
+  const line = cart.days[day]?.items[lineId];
+  if (!line) return cart;
+  const sig = customizationSignature(foodItem, customizations);
+  const twin = Object.values(cart.days[day].items).find(
+    (li) => li.lineId !== lineId && li.foodItemId === foodItem._id && signatureFromLine(foodItem, li) === sig
+  );
+  if (twin) {
+    twin.quantity += line.quantity;
+    twin.totalPrice = twin.unitPrice * twin.quantity;
+    twin.foodItem = foodItem;
+    delete cart.days[day].items[lineId];
+  } else {
+    const unitPrice = calculateUnitPrice(foodItem, customizations);
+    cart.days[day].items[lineId] = {
+      ...line,
+      foodItem,
+      selectedPortion: customizations.selectedPortion,
+      selectedPortionPrice: customizations.selectedPortionPrice,
+      selectedSpiceLevel: foodItem.hasSpiceLevel ? customizations.selectedSpiceLevel : undefined,
+      isEcoFriendlyContainer: customizations.isEcoFriendlyContainer,
+      ecoContainerCharge: customizations.ecoContainerCharge,
+      comboSelections: customizations.comboSelections,
+      unitPrice,
+      totalPrice: unitPrice * line.quantity,
+    };
+  }
+  const note = customizations.notes?.trim();
+  for (const li of Object.values(cart.days[day].items)) {
+    if (li.foodItemId !== foodItem._id) continue;
+    if (note) li.notes = note;
+    else delete li.notes;
+  }
+  saveCart(cart);
+  return cart;
+}
+
 /** What one food item already uses in the cart (on every day and line, also inside combos), in the base of its limit: units, or ounces. */
 export function amountInCart(foodItemId: string, base: 'units' | 'oz'): number {
   const cart = getCart();
