@@ -492,6 +492,18 @@ export default function HomeClient({ initialMenu = null }: { initialMenu?: HomeM
   const { user } = useAuth();
 
   const [selectedCategory, setSelectedCategory] = useState<string>('');
+  // a link like /?category=<id> (from the batter page) opens the menu on that category
+  useEffect(() => {
+    try {
+      const id = new URLSearchParams(window.location.search).get('category');
+      if (id && /^[a-f0-9]{24}$/i.test(id)) {
+        setSelectedCategory(id);
+        setTimeout(() => document.getElementById('menu-sections')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
+      }
+    } catch {
+      // ignore: the menu just opens on All
+    }
+  }, []);
   const [loadingStates, setLoadingStates] = useState<{
     [key: string]: { add: boolean; increment: boolean; decrement: boolean };
   }>({});
