@@ -1,25 +1,13 @@
 import HomeClient from './HomeClient';
-import { buildHomeMenu, type HomeMenuPayload } from '@/lib/server/menu/buildHomeMenu';
-import { getCachedHomeMenu, setCachedHomeMenu } from '@/lib/server/menu/homeMenuCache';
+import { loadMenu as loadLiveMenu } from '@/lib/server/menu/loadMenu';
 import { getDeliveryZipcodes } from '@/lib/server/deliveryZips';
 import { jsonLdString, menuJsonLd, organizationJsonLd } from '@/lib/seo';
 
 // the menu depends on the time (cutoffs, open days), so the page is built per request; the menu itself is cached for up to 5 minutes
 export const dynamic = 'force-dynamic';
 
-async function loadMenu(): Promise<HomeMenuPayload | null> {
-  try {
-    const cached = getCachedHomeMenu();
-    if (cached) return cached;
-    const data = await buildHomeMenu();
-    setCachedHomeMenu(data);
-    return data;
-  } catch (error) {
-    // the page still works: the browser loads the menu by itself, as before
-    console.error('[home] could not read the menu on the server', error instanceof Error ? error.message : error);
-    return null;
-  }
-}
+// the page still works without it: the browser loads the menu by itself, as before
+const loadMenu = () => loadLiveMenu('home');
 
 /**
  * The home page. The menu is read here, on the server, and handed to the page, so the first HTML (what Google reads) already has the
