@@ -10,7 +10,7 @@ export const maxDuration = 60;
  * Run by Vercel Cron every 5 minutes (vercel.json): sends the cart reminder to customers who left checkout about 30 minutes
  * ago (see lib/server/cartReminders.ts). Vercel sends "Authorization: Bearer <CRON_SECRET>"; otherwise only a logged-in admin
  * can call it. Does nothing unless CART_REMINDER is on (or dry, which only counts). Answers with counts, never addresses.
- * The same run sends the team's "Admin Alert - Abandoned Checkout" emails (lib/server/abandonedAlerts.ts, ABANDONED_ALERT switch).
+ * The same run sends the team's "ALERT - Abandoned Checkout" emails (lib/server/abandonedAlerts.ts, ABANDONED_ALERT switch).
  */
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET?.trim();
