@@ -7,8 +7,8 @@ import { getReplyTo } from '@/lib/replyTo';
 
 /**
  * Sends the cart reminder email. Its own small sender (like lib/offlineOrderEmail.ts) so the existing order emails are not
- * touched: same provider settings, inline logo, test-site subject marker, and the team's copy as a separate identical email
- * (not a Bcc), so opening the team's copy can never mark the customer's email as opened.
+ * touched: same provider settings, inline logo and test-site subject marker. It goes to the customer only: the team no longer
+ * gets a copy (the user's choice, 2026-12-01; the team has its own 'ALERT - Abandoned Checkout' email instead).
  */
 export type CartReminderSendResult = { success: boolean; error?: string; messageId?: string; provider?: 'resend' | 'mailtrap' };
 
@@ -17,10 +17,6 @@ export async function sendCartReminderEmail(to: string, input: CartReminderInput
     if (!to) return { success: false, error: 'No customer email' };
     const subject = markTestSubject(getCartReminderEmailSubject());
     const html = getCartReminderEmailTemplate(input);
-    const bcc = (process.env.ORDER_CONFIRMATION_BCC_EMAIL || 'support@nikfoods.com')
-      .split(',')
-      .map((e) => e.trim())
-      .filter((e) => e && e.toLowerCase() !== to.toLowerCase());
     const logo = Buffer.from(EMAIL_LOGO_PNG_BASE64, 'base64');
 
     if (process.env.EMAIL_PROVIDER === 'mailtrap') {
@@ -41,13 +37,6 @@ export async function sendCartReminderEmail(to: string, input: CartReminderInput
           attachments: [{ filename: EMAIL_LOGO_FILENAME, type: 'image/png', content: logo, disposition: 'inline', content_id: EMAIL_LOGO_CID }],
         });
       const sent = await sendTo(to);
-      for (const copy of bcc) {
-        try {
-          await sendTo(copy);
-        } catch (copyError) {
-          console.error('[cart-reminder] Could not send the team copy', copyError instanceof Error ? copyError.message : String(copyError));
-        }
-      }
       return { success: true, messageId: sent.message_ids[0], provider: 'mailtrap' };
     }
 
@@ -65,15 +54,6 @@ export async function sendCartReminderEmail(to: string, input: CartReminderInput
       });
     const result = await sendTo(to);
     if (result.error) return { success: false, error: result.error.message };
-    for (const copy of bcc) {
-      try {
-        await new Promise((resolve) => setTimeout(resolve, 700)); // Resend allows about 2 sends a second
-        const sentCopy = await sendTo(copy);
-        if (sentCopy.error) console.error('[cart-reminder] The team copy was rejected', sentCopy.error.message);
-      } catch (copyError) {
-        console.error('[cart-reminder] Could not send the team copy', copyError instanceof Error ? copyError.message : String(copyError));
-      }
-    }
     return { success: true, messageId: result.data?.id, provider: 'resend' };
   } catch (error) {
     console.error('[cart-reminder] Failed to send the cart reminder email', error instanceof Error ? error.message : String(error));
