@@ -5,7 +5,7 @@ import type { AbandonedAlertInfo } from '@/templates/abandonedAlert';
 import type { CheckoutDraft, DraftItem } from '@/lib/server/checkoutDrafts';
 
 /**
- * "Admin Alert - Abandoned Checkout": an email to the team for each checkout left without paying, with the customer's phone, email,
+ * "ALERT - Abandoned Checkout": an email to the team for each checkout left without paying, with the customer's phone, email,
  * address and cart, so someone can reach out at once. Run every 5 minutes with the cart reminders (/api/cron/cart-reminders).
  *
  * Switch ABANDONED_ALERT = on (default) | dry (only counts) | off.

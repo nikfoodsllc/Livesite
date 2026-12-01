@@ -6,7 +6,7 @@ import { markTestSubject } from '@/lib/emailSubject';
 import { isTestSite } from '@/lib/siteUrl';
 
 /**
- * The team's "Admin Alert - Abandoned Checkout" email. Its own small sender (like the stock alert) so the customer emails are not
+ * The team's "ALERT - Abandoned Checkout" email. Its own small sender (like the stock alert) so the customer emails are not
  * touched. Goes to ABANDONED_ALERT_EMAIL (comma separated), else support@nikfoods.com. On the test site it goes ONLY to
  * ABANDONED_ALERT_EMAIL (nothing when unset), so test checkouts never reach the real team inbox.
  */
