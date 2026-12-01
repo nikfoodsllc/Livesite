@@ -1,0 +1,23 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.nikfoods.mobile.dev",
+      "sha256_cert_fingerprints": [
+        "C6:C0:D9:4C:D2:8D:3E:26:1B:60:3B:BC:40:6C:EA:68:C8:1C:63:E5:6A:43:37:1A:33:AF:C7:7A:39:38:84:F0",
+        "8C:16:68:06:D8:AE:54:4A:28:A0:BA:24:EE:29:DF:10:EF:64:01:88:F1:2A:0E:B4:55:F7:F2:8F:15:4E:E9:C9"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.nikfoods.mobile",
+      "sha256_cert_fingerprints": [
+        "EA:C8:74:A3:64:FC:7B:E4:7D:45:80:84:98:A7:49:EB:E5:72:75:D1:46:98:3F:09:33:6D:05:10:45:9D:4C:7F"
+      ]
+    }
+  }
+]
