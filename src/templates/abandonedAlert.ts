@@ -1,7 +1,7 @@
 import { EMAIL_LOGO_CID } from '@/lib/emailLogo';
 
 /**
- * "Admin Alert - Abandoned Checkout": tells the team someone left checkout without paying, with everything needed to act at once
+ * "ALERT - Abandoned Checkout": tells the team someone left checkout without paying, with everything needed to act at once
  * (call, text or email them): who, how to reach them, where they live, what happened at payment and what was in the cart.
  */
 export interface AbandonedAlertItem {
@@ -38,7 +38,7 @@ export interface AbandonedAlertInfo {
   adminUrl: string;
 }
 
-export const ABANDONED_ALERT_SUBJECT = 'Admin Alert - Abandoned Checkout';
+export const ABANDONED_ALERT_SUBJECT = 'ALERT - Abandoned Checkout';
 
 const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const money = (n: number) => `$${(Math.round((Number(n) || 0) * 100) / 100).toFixed(2)}`;
