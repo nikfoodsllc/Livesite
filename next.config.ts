@@ -28,7 +28,7 @@ const nextConfig: NextConfig = {
       },
       {
         // Android reads this to open the NikFoods app for links to this site (must be JSON, served as is, no redirect).
-        // Fingerprints: Play's app-signing key + our upload key for each app (the real app's Play key is added once it is on Play).
+        // Fingerprints: Play's app-signing key + our upload key for each app.
         source: '/.well-known/assetlinks.json',
         headers: [
           { key: 'Content-Type', value: 'application/json' },
