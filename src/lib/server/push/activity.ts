@@ -145,6 +145,8 @@ export interface ActivityPerson {
   lastSeenAt: string | null;
   /** how many days (of the days shown) they opened the app, from the daily records */
   daysOpened: number;
+  /** which apps they use: 'ios', 'android' or both (from their phones; lets the admin split every number by iPhone / Android) */
+  platforms: Array<'ios' | 'android'>;
 }
 export interface ActivityUser {
   name?: string;
@@ -274,9 +276,22 @@ export function buildAppActivity(input: {
   };
   const everyone = new Set<string>([...lists.have, ...Object.values(byDayLists).flat(), ...returningIds]);
   const people: Record<string, ActivityPerson> = {};
+  const platformsBy = new Map<string, Set<'ios' | 'android'>>();
+  for (const d of input.devices) {
+    if (!platformsBy.has(d.userId)) platformsBy.set(d.userId, new Set());
+    platformsBy.get(d.userId)!.add(platformOf(d));
+  }
   for (const id of everyone) {
     const u = input.users?.get(id);
-    people[id] = { name: String(u?.name ?? '').trim(), email: String(u?.email ?? '').trim(), phone: String(u?.phone ?? '').trim(), lastSeenAt: lastSeenOf.get(id) ?? null, daysOpened: daysOpenedBy.get(id) ?? 0 };
+    const mine = platformsBy.get(id);
+    people[id] = {
+      name: String(u?.name ?? '').trim(),
+      email: String(u?.email ?? '').trim(),
+      phone: String(u?.phone ?? '').trim(),
+      lastSeenAt: lastSeenOf.get(id) ?? null,
+      daysOpened: daysOpenedBy.get(id) ?? 0,
+      platforms: (['ios', 'android'] as const).filter((p) => mine?.has(p)),
+    };
   }
 
   return {
