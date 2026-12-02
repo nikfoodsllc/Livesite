@@ -45,6 +45,7 @@ import { DEFAULT_MIN_CART_VALUE } from '@/lib/cartLogic';
 import { reportPaymentError } from '@/lib/checkout/reportPaymentError';
 import { trackAddPaymentInfo, trackBeginCheckout, trackCutoffRemoval } from '@/lib/analytics';
 import { planCreditForOrder, toCents, toDollars } from '@/lib/storeCredit';
+import { calculateTipAmount } from '@/lib/orderHelpers';
 
 /**
  * Interface for error summary items
@@ -196,9 +197,9 @@ function CheckoutFormContent({
     const platformFee = creditedTotals ? creditedTotals.platformFee : cart.platformFee;
     const deliveryFee = cart.deliveryFee;
     const tax = creditedTotals ? creditedTotals.tax : cart.tax;
-    const tip = customTip !== null ? customTip : (subtotal * tipPercentage) / 100;
+    const tip = customTip !== null ? customTip : calculateTipAmount(subtotal, tipPercentage);
     const discount = cart.appliedCoupon?.discountAmount || 0;
-    const total = subtotal + platformFee + deliveryFee + tax + tip - discount;
+    const total = toDollars(toCents(subtotal) + toCents(platformFee) + toCents(deliveryFee) + toCents(tax) + toCents(tip) - toCents(discount));
 
     return {
       subtotal,
@@ -1022,7 +1023,7 @@ export default function CheckoutPage() {
   // What the credit pays for this total (the server decides for real; this is what is shown until it answers)
   const localCredit =
     useCredit && creditBalance > 0 && cart && !(cart.appliedCoupon?.discountAmount)
-      ? planCreditForOrder({ subtotal: cart.subtotal, deliveryFee: cart.deliveryFee, tip: customTip !== null ? customTip : (cart.subtotal * tipPercentage) / 100, balanceCents: toCents(creditBalance) })
+      ? planCreditForOrder({ subtotal: cart.subtotal, deliveryFee: cart.deliveryFee, tip: customTip !== null ? customTip : calculateTipAmount(cart.subtotal, tipPercentage), balanceCents: toCents(creditBalance) })
       : null;
   const creditApplied = useCredit && creditBalance > 0 ? (serverCredit ? serverCredit.applied : localCredit ? toDollars(localCredit.creditCents) : 0) : 0;
   // the Platform Fee and its tax follow only the part that goes through the card (once an order exists its own figures are shown)
