@@ -5,7 +5,7 @@ import { sendPasswordResetOTP } from '@/lib/email';
 import { forgotPasswordSchema } from '@/lib/validations/auth';
 import { IUser } from '@/types/auth';
 import { IPasswordReset } from '@/types/password-reset';
-import { clientIp, consume, tooManyMessage } from '@/lib/server/authRateLimit';
+import { clientIp, consume, isBlocked, tooManyMessage } from '@/lib/server/authRateLimit';
 
 export async function POST(request: NextRequest) {
   try {
@@ -26,9 +26,20 @@ export async function POST(request: NextRequest) {
     // Normalize email
     const normalizedEmail = email.toLowerCase().trim();
 
+    // One code a minute per email: a second request within 60 seconds (a double tap, or a test robot tapping again) is
+    // answered "wait a minute" and sends nothing. Checked first, so such a repeat does not use up the hourly allowance.
+    const cooldown = { key: `forgot:email60:${normalizedEmail}`, max: 1, windowSec: 60 };
+    const waiting = await isBlocked([cooldown]);
+    if (!waiting.ok) {
+      return NextResponse.json(
+        { error: tooManyMessage(waiting.retryAfterSec) },
+        { status: 429, headers: { 'Retry-After': String(waiting.retryAfterSec) } }
+      );
+    }
     // At most 3 codes an hour per email and 10 per address: counted whether or not the
     // account exists, so a code cannot be guessed by asking for fresh ones again and again
     const limited = await consume([
+      cooldown,
       { key: `forgot:email:${normalizedEmail}`, max: 3, windowSec: 3600 },
       { key: `forgot:ip:${clientIp(request)}`, max: 10, windowSec: 3600 },
     ]);
