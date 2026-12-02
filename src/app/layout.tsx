@@ -47,8 +47,10 @@ export const metadata = {
     title: `${SITE_NAME} - Indian Food Delivery`,
     description: SITE_TAGLINE,
     locale: "en_US",
+    // a new file name (v2, v3...) whenever the picture changes, so apps that cached the old one fetch it again
+    images: [{ url: "/og-image-v2.png", width: 1200, height: 630, alt: SITE_NAME }],
   },
-  twitter: { card: "summary_large_image", title: `${SITE_NAME} - Indian Food Delivery`, description: SITE_TAGLINE },
+  twitter: { card: "summary_large_image", title: `${SITE_NAME} - Indian Food Delivery`, description: SITE_TAGLINE, images: ["/og-image-v2.png"] },
   // Safari on iPhone shows Apple's own "Open / Get" strip for the NikFoods app
   other: { "apple-itunes-app": "app-id=6767141830" },
 };
