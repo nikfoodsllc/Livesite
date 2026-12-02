@@ -14,6 +14,7 @@ import { syncOrderSafely } from '@/lib/server/optimoRoute/sync';
 import { notifyOrderSafely } from '@/lib/server/push/orderPush';
 import { clearUserCartSafely } from '@/lib/server/userCart';
 import { markOrderCreditApplied, reapplyReleasedCredit, restoreOrderCredit } from '@/lib/server/storeCredit';
+import { closeReplacedPendingOrders } from '@/lib/server/pendingOrderCleanup';
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 if (!stripeSecretKey) {
@@ -164,6 +165,8 @@ export async function POST(request: NextRequest) {
 
         // Put the delivery stop on the OptimoRoute plan (does nothing unless OPTIMOROUTE_SYNC is on; never fails the payment)
         await syncOrderSafely(order.orderId);
+        // the customer's earlier unpaid checkouts from the last 7 days are replaced by this order
+        await closeReplacedPendingOrders(order);
 
         break;
       }
