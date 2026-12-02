@@ -6,6 +6,7 @@ import { recentCampaigns } from '@/lib/server/push/campaigns';
 import { menuAudience } from '@/lib/server/push/menuAudience';
 import { countTokenUsers } from '@/lib/server/push/store';
 import { listTemplates } from '@/lib/server/push/templates';
+import { listScheduled } from '@/lib/server/push/scheduled';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
   const denied = requireAdmin(request);
   if (denied) return denied;
   try {
-    const [audience, devices, templates, campaigns] = await Promise.all([menuAudience(), countTokenUsers(), listTemplates(), recentCampaigns(10)]);
+    const [audience, devices, templates, campaigns, scheduled] = await Promise.all([menuAudience(), countTokenUsers(), listTemplates(), recentCampaigns(10), listScheduled()]);
     const events = await db.getCollectionForOperations<Record<string, unknown>>('pushEvents');
     const since = new Date(Date.now() - 7 * 24 * 3_600_000);
     const rows = await events
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
     const last7 = rows.map((r) => ({ event: String(r._id ?? 'other'), messages: Number(r.messages), sent: Number(r.sent), failed: Number(r.failed) })).sort((a, b) => b.sent - a.sent);
     return NextResponse.json({
       success: true,
-      data: { mode: pushMode(), customersWithApp: devices, menu: { subscribers: audience.subscribers, subscribersWithApp: audience.withApp, reachable: audience.userIds.length }, templates, campaigns, last7 },
+      data: { mode: pushMode(), customersWithApp: devices, menu: { subscribers: audience.subscribers, subscribersWithApp: audience.withApp, reachable: audience.userIds.length }, templates, campaigns, scheduled, last7 },
     });
   } catch (error) {
     console.error('[push] summary failed', error instanceof Error ? error.message : String(error));
