@@ -39,7 +39,8 @@ export const metadata = {
   alternates: { canonical: "/" },
   // the test site and preview builds must never be listed by search engines
   ...(isTestSite() ? { robots: { index: false, follow: false } } : {}),
-  icons: "/favicon.ico?v=2",
+  // apple: the gold "n" app icon for iPhone home screen / Safari favourites; a new file name (v3...) when it changes so phones refetch it
+  icons: { icon: "/favicon.ico?v=2", apple: [{ url: "/apple-touch-icon-v2.png", sizes: "180x180" }] },
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
