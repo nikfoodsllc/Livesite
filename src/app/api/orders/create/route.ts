@@ -30,6 +30,7 @@ import { addCredit, spendCredit } from '@/lib/server/storeCredit';
 import { toDollars } from '@/lib/storeCredit';
 import { sendOrderConfirmationEmail } from '@/lib/email';
 import { syncOrderSafely } from '@/lib/server/optimoRoute/sync';
+import { closeReplacedPendingOrders } from '@/lib/server/pendingOrderCleanup';
 import { clearUserCartSafely } from '@/lib/server/userCart';
 import { markDraftConverted } from '@/lib/server/checkoutDrafts';
 import { keepAllowedInstructions } from '@/lib/server/itemInstructions';
@@ -351,6 +352,8 @@ export async function POST(request: NextRequest) {
       }
       await syncOrderSafely(orderId);
       await clearUserCartSafely(userId);
+      // the customer's earlier unpaid checkouts from the last 7 days are replaced by this order
+      await closeReplacedPendingOrders({ orderId, user: userId, createdAt: paidOrder.createdAt });
 
       return NextResponse.json({
         success: true,
