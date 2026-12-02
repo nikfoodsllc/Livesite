@@ -35,8 +35,9 @@ export default function TipSection({
     if (customTip === null) setText('');
   }, [customTip]);
 
+  // rounded to cents like the server, so the button shows what is charged
   const calculateTipAmount = (percentage: number) => {
-    return (subtotal * percentage) / 100;
+    return Number(((subtotal * percentage) / 100).toFixed(2));
   };
 
   const handleText = (raw: string) => {
