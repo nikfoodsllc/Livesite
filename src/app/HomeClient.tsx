@@ -24,7 +24,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { DayOption } from '@/lib/dayAvailabilityClient';
 import { useNotifications, showErrorNotification } from '@/components/common/NotificationSystem';
 import { PST_TIMEZONE, getPSTWeekday, createPSTDate } from '@/lib/timezone';
-import MenuSubscriptionSection from '@/components/home/MenuSubscriptionSection';
 import AppPromo from '@/components/home/AppPromo';
 import StickyCartBar from '@/components/home/StickyCartBar';
 import DayChips, { dayAnchorId, DAY_SCROLL_MARGIN } from '@/components/home/DayChips';
@@ -1602,7 +1601,6 @@ export default function HomeClient({ initialMenu = null }: { initialMenu?: HomeM
         <HomeBanners onOpenCategory={(id) => setSelectedCategory(id)} />
 
         {/* Menu Subscription Section */}
-        <MenuSubscriptionSection user={user} />
 
         {/* Menu search */}
         <Container maxWidth="lg" sx={{ mb: { xs: 1, md: 1.5 } }}>

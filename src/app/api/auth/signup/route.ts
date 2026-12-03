@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { subscribeNewAccount } from '@/lib/server/signupSubscription';
 import { db } from '@/lib/server/db';
 import { jwtHandler, loginLifetimes } from '@/lib/jwt';
 import { hashPassword } from '@/lib/password';
@@ -73,6 +74,9 @@ export async function POST(request: NextRequest) {
     }
 
     const userId = result.id;
+
+    // new accounts get the menu and marketing emails (Terms, section 12); an earlier unsubscribe is kept
+    await subscribeNewAccount(normalizedEmail, String(userId));
 
     // Generate JWT tokens
     const accessTokenResult = jwtHandler.generateToken(userId, 'user', loginLifetimes('user').access);
