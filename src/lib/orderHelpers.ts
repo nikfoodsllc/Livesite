@@ -72,6 +72,8 @@ export function convertCartToOrderItems(
         notes: item.notes,
         ...(item.listingType ? { listingType: item.listingType } : {}),
         ...(item.priceEditedFrom !== undefined ? { priceEditedFrom: item.priceEditedFrom } : {}),
+        // added on the checkout upsell screen: shown in the admin, never to the customer
+        ...(item.addedFrom === 'upsell' ? { addedFrom: 'upsell' as const } : {}),
       })),
       dayTotal: cartDay.dayTotal,
     };

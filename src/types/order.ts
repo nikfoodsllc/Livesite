@@ -85,6 +85,8 @@ export interface OrderDayItem {
   listingType?: 'flat' | 'day-wise';
   /** Admin-entered orders: the menu price of one item when the admin typed another price (the typed price is `price`, eco charge included) */
   priceEditedFrom?: number;
+  /** 'upsell' when the customer added it on the checkout "Room for one more?" screen (shown to admins only) */
+  addedFrom?: 'upsell';
 }
 
 export interface OrderDay {

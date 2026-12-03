@@ -311,6 +311,7 @@ export function addItem(
     comboSelections: customizations.comboSelections,
     notes: customizations.notes,
     ...(customizations.listingType ? { listingType: customizations.listingType } : {}),
+    ...(customizations.addedFrom === 'upsell' ? { addedFrom: 'upsell' as const } : {}),
     unitPrice,
     totalPrice,
     addedAt: new Date().toISOString(),
