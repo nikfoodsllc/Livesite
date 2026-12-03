@@ -7,7 +7,7 @@ export const maxDuration = 60;
 
 /**
  * Run by Vercel Cron every 15 minutes (vercel.json): checks the database, payments, email, address search, routes, app
- * notifications, pictures, Apple sign-in and the sites, and emails the team about changes (lib/server/health/run.ts).
+ * notifications, pictures and the sites, and emails the team about changes (lib/server/health/run.ts).
  * Vercel sends "Authorization: Bearer <CRON_SECRET>"; otherwise only a logged-in admin can call it, and then nothing is
  * emailed unless ?email=1 is added.
  */

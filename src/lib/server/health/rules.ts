@@ -83,23 +83,3 @@ export function storageStatus(usedMb: number, limitMb: number): HealthStatus {
   if (pct >= 0.7) return 'warn';
   return 'ok';
 }
-
-/** Days until an expiry date as a status: warn inside 30 days, down inside 7 (or already expired). */
-export function expiryStatus(expiresAt: Date, now: Date): HealthStatus {
-  const days = (expiresAt.getTime() - now.getTime()) / 86_400_000;
-  if (days <= 7) return 'down';
-  if (days <= 30) return 'warn';
-  return 'ok';
-}
-
-/** Reads the "exp" of a JWT without checking its signature (used for the Apple sign-in secret). */
-export function jwtExpiry(token: string | undefined): Date | null {
-  const part = token?.trim().split('.')[1];
-  if (!part) return null;
-  try {
-    const json = JSON.parse(Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')) as { exp?: unknown };
-    return typeof json.exp === 'number' ? new Date(json.exp * 1000) : null;
-  } catch {
-    return null;
-  }
-}
