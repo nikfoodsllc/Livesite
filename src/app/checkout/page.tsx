@@ -1258,6 +1258,16 @@ function CheckoutPageContent() {
           await loadCreditBalance();
           return null;
         }
+        // the same checkout was already paid (e.g. in another tab): show that order, not a failure
+        if (response.status === 409 && data?.code === 'PAYMENT_ALREADY_MADE') {
+          router.push(data.paidOrderId ? `/checkout/success?orderId=${encodeURIComponent(data.paidOrderId)}` : '/account/orders');
+          return null;
+        }
+        // another tab is paying with this checkout right now: stay here, nothing is charged twice
+        if (response.status === 409 && data?.code === 'PAYMENT_IN_USE') {
+          setError('This order is being paid in another window. Please check My Orders before trying again.');
+          return null;
+        }
         const errorMessage = data.error || 'Failed to create order';
         reportPaymentError({
           stage: 'create_order',
