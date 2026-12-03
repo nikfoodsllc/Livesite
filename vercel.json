@@ -66,6 +66,10 @@
     {
       "path": "/api/cron/health-check",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/cron/food-menu",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

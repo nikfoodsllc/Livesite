@@ -65,3 +65,23 @@ export async function loadWaitingCategoryIds(): Promise<Set<string>> {
   }
   return waiting;
 }
+
+/**
+ * User rule (2026-12-03): when the week's menu is over, the category itself is switched to Unavailable (the same switch an admin
+ * uses), so the admin shows it too. Kunal switches it back on himself when the new menu is ready: this never switches anything on.
+ * Run every few minutes by /api/cron/food-menu. The switch-off is recorded on the category (autoUnavailableAt/Reason).
+ * If someone switches it on while its open days still hold only locked rows, the next run switches it off again.
+ */
+export async function switchOffWaitingCategories(now: Date = new Date()): Promise<{ checked: number; switchedOff: string[] }> {
+  const waiting = await loadWaitingCategoryIds();
+  const switchedOff: string[] = [];
+  for (const id of waiting) {
+    const result = await db.updateOne(
+      'foodcategories',
+      { _id: new ObjectId(id), isDraft: { $ne: true } } as never,
+      { $set: { isDraft: true, autoUnavailableAt: now, autoUnavailableReason: 'week menu over: open days hold only locked rows', updatedAt: now } } as never
+    );
+    if (result.success && result.modifiedCount) switchedOff.push(id);
+  }
+  return { checked: waiting.size, switchedOff };
+}
