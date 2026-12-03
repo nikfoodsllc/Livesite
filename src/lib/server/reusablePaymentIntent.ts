@@ -66,3 +66,44 @@ export async function findReusablePaymentIntent(stripe: Stripe, userId: string, 
     return null;
   }
 }
+
+const LOCK_STALE_MS = 15_000;
+
+/**
+ * Only one request per customer and channel may make a NEW checkout payment at a time. Returns true when this request holds the lock
+ * (it makes the payment, then calls releaseIntentCreation), false when another request is already making one. Never throws: if the lock
+ * cannot be checked, the request goes ahead as before.
+ */
+export async function claimIntentCreation(userId: string, channel: 'web' | 'mobile'): Promise<boolean> {
+  try {
+    const locks = await db.getCollectionForOperations<{ _id: string; at: Date }>('checkoutIntentLocks');
+    const _id = `${userId}:${channel}`;
+    await locks.deleteOne({ _id, at: { $lt: new Date(Date.now() - LOCK_STALE_MS) } } as never);
+    await locks.insertOne({ _id, at: new Date() } as never);
+    return true;
+  } catch (error) {
+    if ((error as { code?: number })?.code === 11000) return false;
+    console.warn('[payment-intent] could not take the creation lock', error instanceof Error ? error.message : error);
+    return true;
+  }
+}
+
+export async function releaseIntentCreation(userId: string, channel: 'web' | 'mobile'): Promise<void> {
+  try {
+    const locks = await db.getCollectionForOperations<{ _id: string }>('checkoutIntentLocks');
+    await locks.deleteOne({ _id: `${userId}:${channel}` } as never);
+  } catch {
+    /* the lock expires by itself */
+  }
+}
+
+/** While another request makes this customer's payment, wait (up to a few seconds) for it to appear, then use it. */
+export async function waitForOtherCreation(stripe: Stripe, userId: string, channel: 'web' | 'mobile'): Promise<string | null> {
+  const until = Date.now() + 6000;
+  while (Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 400));
+    const found = await findReusablePaymentIntent(stripe, userId, channel);
+    if (found) return found;
+  }
+  return null;
+}
