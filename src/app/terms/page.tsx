@@ -722,7 +722,7 @@ export default function TermsPage() {
                   fontSize: { xs: '0.95rem', md: '1rem' },
                 }}
               >
-                By placing an order or creating an account, customers consent to receive:
+                By creating an account or placing an order, you agree to receive these emails from NikFoods:
               </Typography>
               <Typography
                 variant="body1"
@@ -734,9 +734,9 @@ export default function TermsPage() {
                   fontSize: { xs: '0.95rem', md: '1rem' },
                 }}
               >
-                • Order confirmations and delivery notifications<br />
+                • Order confirmations, order updates and delivery notifications<br />
                 • Service-related communications<br />
-                • Marketing emails, promotions, and reminders
+                • Marketing emails: weekly menus, new dishes, promotions and reminders
               </Typography>
               <Typography
                 variant="body1"
@@ -747,7 +747,7 @@ export default function TermsPage() {
                   fontSize: { xs: '0.95rem', md: '1rem' },
                 }}
               >
-                Customers may opt out of marketing communications at any time.
+                You can stop marketing emails at any time with the unsubscribe link in any of them. Order and delivery emails about your own orders continue while you have orders with us.
               </Typography>
               <Box id="sms" sx={{ mt: 3, scrollMarginTop: 80 }}>
                 <Typography
