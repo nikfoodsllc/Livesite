@@ -6,7 +6,7 @@ import type { TransitionProps } from '@mui/material/transitions';
 import { IconX } from '@tabler/icons-react';
 import { useSearchParams } from 'next/navigation';
 import { trackEvent } from '@/lib/analytics';
-import { APP_STORE_URL, PLAY_STORE_URL, appPromoEnabledForHost, platformFromUserAgent, storeUrlFor, type AppPlatform } from '@/lib/appStore';
+import { APP_PROMO_STORES, APP_STORE_URL, PLAY_STORE_URL, platformFromUserAgent, storeUrlFor, type AppPlatform } from '@/lib/appStore';
 
 const INK = '#1F1712';
 const CREAM = '#FBF7F0';
@@ -65,7 +65,7 @@ const SheetSlide = forwardRef(function SheetSlide(props: TransitionProps & { chi
  * "Get the NikFoods app": once every 14 days on the home page. A computer sees a QR code (it opens /app, which sends each phone to its
  * store) and both store badges; a phone sees one button for its own store. Never on checkout or the cart (only the home page mounts it),
  * and never for a signed-in customer who already uses the app.
- * On the live site it stays off until APP_PROMO_ON_LIVE_SITE is switched on (src/lib/appStore.ts).
+ * Which apps it offers is set in APP_PROMO_STORES (src/lib/appStore.ts): Android phones see nothing until the Android app is switched on.
  */
 export default function AppPromo() {
   const theme = useTheme();
@@ -75,8 +75,10 @@ export default function AppPromo() {
   const [platform, setPlatform] = useState<AppPlatform>('other');
 
   useEffect(() => {
-    if (!appPromoEnabledForHost(window.location.hostname)) return;
-    setPlatform(platformFromUserAgent(navigator.userAgent));
+    const p = platformFromUserAgent(navigator.userAgent);
+    setPlatform(p);
+    // a phone whose app is not offered yet (Android until it is on Google Play) sees nothing
+    if (p !== 'other' && !storeUrlFor(p)) return;
     // /app on a computer lands here with ?getapp=1: show it at once
     if (params.get('getapp') === '1') {
       setOpen(true);
@@ -177,7 +179,7 @@ export default function AppPromo() {
         <Typography id="app-promo-title" component="h2" sx={{ mt: 2, fontFamily: 'var(--font-display), Georgia, serif', fontWeight: 600, fontSize: 32, lineHeight: 1.1, letterSpacing: '-0.01em', color: INK }}>
           Get the NikFoods app
         </Typography>
-        <Typography sx={{ mt: 1, fontSize: 15, color: '#5C4F40' }}>Scan with your phone&apos;s camera.</Typography>
+        <Typography sx={{ mt: 1, fontSize: 15, color: '#5C4F40' }}>{APP_PROMO_STORES.android ? 'Scan with your phone\u2019s camera.' : 'Scan with your iPhone camera.'}</Typography>
 
         {/* the QR code in a two-layer frame: a gold hairline shell around a white core */}
         <Box sx={{ mt: 3, mx: 'auto', width: 216, p: '5px', borderRadius: '30px', background: `linear-gradient(135deg, rgba(226,188,106,0.9), rgba(184,137,59,0.25) 45%, rgba(226,188,106,0.75))` }}>
@@ -214,13 +216,17 @@ function StoreBadges({ onPick }: { onPick: (store: 'ios' | 'android') => void })
   } as const;
   return (
     <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-      <Box component="a" href={APP_STORE_URL} target="_blank" rel="noopener" aria-label="Download on the App Store" onClick={() => onPick('ios')} sx={badge}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/images/app-store-badge.png" alt="Download on the App Store" width={360} height={120} style={{ display: 'block', height: 48, width: 'auto' }} />
-      </Box>
-      <Box component="a" href={PLAY_STORE_URL} target="_blank" rel="noopener" aria-label="Get it on Google Play" onClick={() => onPick('android')} sx={badge}>
-        <GooglePlayBadge />
-      </Box>
+      {APP_PROMO_STORES.ios && (
+        <Box component="a" href={APP_STORE_URL} target="_blank" rel="noopener" aria-label="Download on the App Store" onClick={() => onPick('ios')} sx={badge}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/app-store-badge.png" alt="Download on the App Store" width={360} height={120} style={{ display: 'block', height: 48, width: 'auto' }} />
+        </Box>
+      )}
+      {APP_PROMO_STORES.android && (
+        <Box component="a" href={PLAY_STORE_URL} target="_blank" rel="noopener" aria-label="Get it on Google Play" onClick={() => onPick('android')} sx={badge}>
+          <GooglePlayBadge />
+        </Box>
+      )}
     </Box>
   );
 }

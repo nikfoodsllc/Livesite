@@ -17,18 +17,15 @@ export function platformFromUserAgent(ua: string | null | undefined): AppPlatfor
   return 'other';
 }
 
-export function storeUrlFor(platform: AppPlatform): string | null {
-  return platform === 'ios' ? APP_STORE_URL : platform === 'android' ? PLAY_STORE_URL : null;
-}
-
 /**
- * The "Get the app" popup is on staging only until the Android app is live on Google Play: flip this to true to show it on
- * www.nikfoods.com as well. The dev site (and local runs) always show it.
+ * Which apps the "Get the app" popup and the /app link offer, on every site (live and dev alike, so dev shows exactly what ships).
+ * Android stays off until the app is live on Google Play: then set android to true and release.
  */
-export const APP_PROMO_ON_LIVE_SITE = false;
+export const APP_PROMO_STORES = { ios: true, android: false } as const;
 
-export function appPromoEnabledForHost(hostname: string): boolean {
-  if (APP_PROMO_ON_LIVE_SITE) return true;
-  // off on the live addresses only; on everywhere else (livesite-dev, previews, local runs)
-  return !['www.nikfoods.com', 'nikfoods.com', 'livesite-smoky.vercel.app'].includes(hostname);
+/** The store page for this phone, or null when there is none to offer (a computer, or a store that is switched off). */
+export function storeUrlFor(platform: AppPlatform): string | null {
+  if (platform === 'ios' && APP_PROMO_STORES.ios) return APP_STORE_URL;
+  if (platform === 'android' && APP_PROMO_STORES.android) return PLAY_STORE_URL;
+  return null;
 }
