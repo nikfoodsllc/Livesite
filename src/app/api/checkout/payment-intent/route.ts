@@ -11,6 +11,7 @@ import { findClosedLines } from '@/lib/server/availableDates';
 import { appPlatformOf, channelOf } from '@/lib/server/appClient';
 import { closedLinesMessage, legacyClosedDates } from '@/lib/server/orderCutoff';
 import { saveCheckoutDraft } from '@/lib/server/checkoutDrafts';
+import { findReusablePaymentIntent } from '@/lib/server/reusablePaymentIntent';
 import { creditForCheckout } from '@/lib/server/checkoutCredit';
 import { syncPendingOrderAmounts } from '@/lib/server/pendingOrderAmounts';
 import { combineFeeRegions, feeRegionForCard, feeRegionForStore } from '@/lib/cartLogic';
@@ -229,6 +230,17 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // no payment sent (a new visit, a reload, or a second request while the first was still on its way): use the customer's own open
+    // checkout payment again instead of making another one, so leaving checkout leaves at most one "Incomplete" payment in Stripe
+    let reused = false;
+    if (!paymentIntentId && !pendingOrderId) {
+      const reusable = await findReusablePaymentIntent(stripe, userId, channel);
+      if (reusable) {
+        paymentIntentId = reusable;
+        reused = true;
+      }
+    }
+
     if (paymentIntentId) {
       try {
         const updated = await stripe.paymentIntents.update(paymentIntentId, {
@@ -237,6 +249,7 @@ export async function POST(request: NextRequest) {
           metadata,
         });
 
+        if (reused) console.log('[payment-intent] reused the customer\'s open checkout payment', { paymentIntentId: updated.id });
         // remember the cart so a customer who never finishes can be followed up (never blocks the payment)
         await saveCheckoutDraft({ paymentIntentId: updated.id, userId, customer, cart, total: totalPaid, channel, appPlatform });
 
