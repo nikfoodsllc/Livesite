@@ -403,8 +403,14 @@ export async function POST(request: NextRequest) {
           // already paid (or being paid), e.g. from the same checkout open on another device: never attach it to a second order
           if (['succeeded', 'processing', 'requires_capture'].includes(paymentIntent.status)) {
             await giveBackCredit();
+            const paidOrder = await db.readOne<{ orderId: string }>('orders', { stripePaymentIntentId: paymentIntentId, user: userId } as never);
             return NextResponse.json(
-              { success: false, error: 'This payment was already made. Please refresh the page to see your order.', code: 'PAYMENT_ALREADY_MADE' },
+              {
+                success: false,
+                error: 'This order was already paid.',
+                code: 'PAYMENT_ALREADY_MADE',
+                paidOrderId: paidOrder.success && paidOrder.data ? paidOrder.data.orderId : null,
+              },
               { status: 409 }
             );
           }
