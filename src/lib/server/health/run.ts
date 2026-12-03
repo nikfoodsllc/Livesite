@@ -63,7 +63,11 @@ export async function runHealthChecks(options: { sendEmails?: boolean; now?: Dat
       out.push({ ...result, action: null, since: new Date(prev.since).toISOString() });
       continue;
     }
-    const { state, action } = nextState(prev, result, now);
+    const { state: computed, action } = nextState(prev, result, now);
+    // a run without emails must not count as "the team was told": keep the alert marks as they were, so the cron still emails
+    const state = options.sendEmails === false && action
+      ? { ...computed, alertedStatus: prev?.alertedStatus ?? null, lastAlertAt: prev?.lastAlertAt ?? null }
+      : computed;
     await col.updateOne({ _id: result.key }, { $set: state }, { upsert: true });
     out.push({ ...result, action, since: state.since.toISOString() });
     if (action) toEmail.push({ result, action, since: state.since });
