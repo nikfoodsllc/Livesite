@@ -20,6 +20,8 @@ export interface LocalCartItem {
   notes?: string;
   /** 'flat' when added through the flat-item day popup; unset for Food Menu items (the server then works it out) */
   listingType?: 'flat' | 'day-wise';
+  /** 'upsell' when the customer added it on the checkout "Room for one more?" screen (shown to admins only) */
+  addedFrom?: 'upsell';
   unitPrice: number;
   totalPrice: number;
   addedAt: string;
@@ -59,4 +61,6 @@ export interface CartCustomizations {
   comboSelections?: Record<string, string[]>;
   notes?: string;
   listingType?: 'flat' | 'day-wise';
+  /** 'upsell' when the customer added it on the checkout "Room for one more?" screen (shown to admins only) */
+  addedFrom?: 'upsell';
 }

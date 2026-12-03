@@ -93,7 +93,7 @@ export default function UpsellSheet() {
   const addedCount = picks.filter(anyAdded).length;
 
   const addOne = (p: UpsellPick) => {
-    localCart.addItem(p.day as DayType, p.date, p.item as unknown as FoodItem, 1, {});
+    localCart.addItem(p.day as DayType, p.date, p.item as unknown as FoodItem, 1, { addedFrom: 'upsell' });
     trackAddToCart(p.item as unknown as FoodItem, p.fromPrice, 1);
     trackEvent('upsell_add', { item_id: p.item._id, item_name: p.item.name });
     void refreshCart();
@@ -255,7 +255,7 @@ export default function UpsellSheet() {
           foodItem={optionsFor.item as unknown as FoodItem}
           dayGroup={{ day: optionsFor.day, date: optionsFor.date }}
           onAddToCart={(food, quantity, customizations, day, date) => {
-            localCart.addItem(day as DayType, date, food, quantity, customizations);
+            localCart.addItem(day as DayType, date, food, quantity, { ...customizations, addedFrom: 'upsell' });
             trackAddToCart(food, optionsFor.fromPrice, quantity);
             trackEvent('upsell_add', { item_id: food._id, item_name: food.name });
             void refreshCart();

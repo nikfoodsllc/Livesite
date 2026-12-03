@@ -59,6 +59,8 @@ export interface CartItem {
   listingType?: 'flat' | 'day-wise';
   /** Admin-entered orders: the menu price of one item when the admin typed another price */
   priceEditedFrom?: number;
+  /** 'upsell' when the customer added it on the checkout "Room for one more?" screen (shown to admins only) */
+  addedFrom?: 'upsell';
   price: number;
   subtotal: number;
   totalPrice: number;
