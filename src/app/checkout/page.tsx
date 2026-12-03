@@ -579,6 +579,14 @@ function CheckoutPageContent() {
   // goes up each time the server updated the amount of the payment; the Stripe form (and Apple Pay) then fetches the new amount
   const [paymentAmountVersion, setPaymentAmountVersion] = useState(0);
   const [paymentIntentId, setPaymentIntentId] = useState<string | null>(null);
+  // the newest payment id at once (state only updates on the next render), and the request that is making one: a second request while the
+  // first is on its way waits for it and uses its payment instead of making another (that used to leave a second "Incomplete" payment in Stripe)
+  const paymentIntentIdRef = useRef<string | null>(null);
+  const intentCreateRef = useRef<Promise<void> | null>(null);
+  const rememberPaymentIntentId = useCallback((id: string | null) => {
+    paymentIntentIdRef.current = id;
+    setPaymentIntentId(id);
+  }, []);
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
   // store credit: what the customer has, whether it is switched on, and what the server last said this checkout uses
   const [creditBalance, setCreditBalance] = useState(0);
@@ -1104,6 +1112,19 @@ function CheckoutPageContent() {
 
     setIsInitializingPayment(true);
 
+    // another request is already making this checkout's payment: wait for it, then update that payment
+    if (!paymentIntentIdRef.current && intentCreateRef.current) {
+      await intentCreateRef.current;
+    }
+    const sendIntentId = paymentIntentIdRef.current ?? undefined;
+    let creationDone: (() => void) | null = null;
+    if (!sendIntentId) {
+      const creation = new Promise<void>((resolve) => {
+        creationDone = resolve;
+      });
+      intentCreateRef.current = creation;
+    }
+
     try {
       const response = await authenticatedFetch('/api/checkout/payment-intent', {
         method: 'POST',
@@ -1113,7 +1134,7 @@ function CheckoutPageContent() {
           tipPercentage,
           tipAmount: customTip ?? undefined,
           currency: 'usd',
-          paymentIntentId: paymentIntentId ?? undefined,
+          paymentIntentId: sendIntentId,
           useStoreCredit: useCredit && creditBalance > 0,
           orderId: pendingOrderId ?? undefined,
           confirmationTokenId,
@@ -1150,7 +1171,7 @@ function CheckoutPageContent() {
 
       if (data.data.coveredByCredit === true) {
         // the store credit pays for everything: no card form
-        setPaymentIntentId(null);
+        rememberPaymentIntentId(null);
         setPaymentClientSecret(null);
         return { feeRegion };
       }
@@ -1160,7 +1181,7 @@ function CheckoutPageContent() {
         return false;
       }
 
-      setPaymentIntentId(intentId);
+      rememberPaymentIntentId(intentId);
       setPaymentClientSecret(clientSecret);
       setPaymentAmountVersion((v) => v + 1);
       return { feeRegion };
@@ -1175,12 +1196,17 @@ function CheckoutPageContent() {
       return false;
     } finally {
       setIsInitializingPayment(false);
+      if (creationDone) {
+        (creationDone as () => void)();
+        intentCreateRef.current = null;
+      }
     }
   }, [
     authenticatedFetch,
     cart,
     handleClosedDays,
     paymentIntentId,
+    rememberPaymentIntentId,
     paymentMethod,
     pendingOrderId,
     tipPercentage,
@@ -1230,6 +1256,16 @@ function CheckoutPageContent() {
           setError(data.error || 'Your store credit changed. Please check the total and try again.');
           setServerCredit(null);
           await loadCreditBalance();
+          return null;
+        }
+        // the same checkout was already paid (e.g. in another tab): show that order, not a failure
+        if (response.status === 409 && data?.code === 'PAYMENT_ALREADY_MADE') {
+          router.push(data.paidOrderId ? `/checkout/success?orderId=${encodeURIComponent(data.paidOrderId)}` : '/account/orders');
+          return null;
+        }
+        // another tab is paying with this checkout right now: stay here, nothing is charged twice
+        if (response.status === 409 && data?.code === 'PAYMENT_IN_USE') {
+          setError('This order is being paid in another window. Please check My Orders before trying again.');
           return null;
         }
         const errorMessage = data.error || 'Failed to create order';
@@ -1304,7 +1340,7 @@ function CheckoutPageContent() {
   useEffect(() => {
     if (!canLoadPaymentIntent()) {
       setPaymentClientSecret(null);
-      setPaymentIntentId(null);
+      rememberPaymentIntentId(null);
       setPendingOrderId(null);
       return;
     }
@@ -1365,7 +1401,19 @@ function CheckoutPageContent() {
     setServerCredit(null);
   };
 
+  // a fast double tap / double click on Pay must not place the order twice: the second press is ignored while the first runs
+  const placingOrderRef = useRef(false);
   const handlePlaceOrder = async (): Promise<void> => {
+    if (placingOrderRef.current) return;
+    placingOrderRef.current = true;
+    try {
+      await placeOrderOnce();
+    } finally {
+      placingOrderRef.current = false;
+    }
+  };
+
+  const placeOrderOnce = async (): Promise<void> => {
     setError('');
     setShowValidationErrors(false);
     setValidationErrors([]);

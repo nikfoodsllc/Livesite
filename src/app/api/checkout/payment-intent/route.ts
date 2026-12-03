@@ -11,6 +11,7 @@ import { findClosedLines } from '@/lib/server/availableDates';
 import { appPlatformOf, channelOf } from '@/lib/server/appClient';
 import { closedLinesMessage, legacyClosedDates } from '@/lib/server/orderCutoff';
 import { saveCheckoutDraft } from '@/lib/server/checkoutDrafts';
+import { findReusablePaymentIntent, claimIntentCreation, releaseIntentCreation, waitForOtherCreation } from '@/lib/server/reusablePaymentIntent';
 import { creditForCheckout } from '@/lib/server/checkoutCredit';
 import { syncPendingOrderAmounts } from '@/lib/server/pendingOrderAmounts';
 import { combineFeeRegions, feeRegionForCard, feeRegionForStore } from '@/lib/cartLogic';
@@ -229,54 +230,91 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // a payment id sent by the browser is only used when it is this customer's own AND can still take a card (a stale page holding a
+    // paid / cancelled payment, or someone else's id, never touches it and never causes a new payment while an open one exists)
     if (paymentIntentId) {
+      let usable = false;
       try {
-        const updated = await stripe.paymentIntents.update(paymentIntentId, {
-          amount: amountCents,
-          currency: currency || 'usd',
-          metadata,
-        });
+        const sent = await stripe.paymentIntents.retrieve(paymentIntentId);
+        const own = (sent.metadata?.userId ?? null) === userId;
+        const open = !['succeeded', 'canceled', 'processing', 'requires_capture'].includes(sent.status);
+        usable = own && open;
+        if (!own) console.warn('[payment-intent] ignored a payment that is not this customer\'s', { paymentIntentId, userId });
+      } catch {
+        usable = false;
+      }
+      if (!usable) paymentIntentId = undefined;
+    }
 
-        // remember the cart so a customer who never finishes can be followed up (never blocks the payment)
-        await saveCheckoutDraft({ paymentIntentId: updated.id, userId, customer, cart, total: totalPaid, channel, appPlatform });
-
-        return NextResponse.json({
-          success: true,
-          data: {
-            clientSecret: updated.client_secret,
-            paymentIntentId: updated.id,
-            totalAmount: totalPaid,
-            ...creditFields,
-          },
-        });
+    const tryUpdate = async (id: string) => {
+      try {
+        return await stripe.paymentIntents.update(id, { amount: amountCents, currency: currency || 'usd', metadata });
       } catch (updateError) {
-        console.warn('Failed to update PaymentIntent, creating a new one:', {
-          paymentIntentId,
-          userId,
-          error: updateError instanceof Error ? updateError.message : updateError,
-        });
+        console.warn('Failed to update PaymentIntent:', { paymentIntentId: id, userId, error: updateError instanceof Error ? updateError.message : updateError });
+        return null;
+      }
+    };
+    const answer = async (pi: Stripe.PaymentIntent) => {
+      // remember the cart so a customer who never finishes can be followed up (never blocks the payment)
+      await saveCheckoutDraft({ paymentIntentId: pi.id, userId, customer, cart, total: totalPaid, channel, appPlatform });
+      return NextResponse.json({
+        success: true,
+        data: { clientSecret: pi.client_secret, paymentIntentId: pi.id, totalAmount: totalPaid, ...creditFields },
+      });
+    };
+
+    if (paymentIntentId) {
+      const updated = await tryUpdate(paymentIntentId);
+      if (updated) return answer(updated);
+    }
+
+    // no usable payment sent (a new visit, a reload, a stale page, or a second request while the first was still on its way): use the
+    // customer's own open checkout payment again instead of making another one, so checkout leaves at most one "Incomplete" payment
+    if (!pendingOrderId) {
+      const reusable = await findReusablePaymentIntent(stripe, userId, channel);
+      if (reusable && reusable !== paymentIntentId) {
+        const updated = await tryUpdate(reusable);
+        if (updated) {
+          console.log('[payment-intent] reused the customer\'s open checkout payment', { paymentIntentId: updated.id });
+          return answer(updated);
+        }
       }
     }
 
-    const paymentIntent = await stripe.paymentIntents.create({
-      amount: amountCents,
-      currency: currency || 'usd',
-      payment_method_types: ['card'],
-      metadata,
-      description: customer.email ? `NikFoods checkout (${customer.email})` : 'NikFoods checkout',
-    });
+    // several requests at the same moment (e.g. a page asking twice) must not each make a payment: one makes it, the others use it
+    let holdsLock = false;
+    if (!pendingOrderId) {
+      holdsLock = await claimIntentCreation(userId, channel);
+      if (!holdsLock) {
+        const theirs = await waitForOtherCreation(stripe, userId, channel);
+        const updated = theirs ? await tryUpdate(theirs) : null;
+        if (updated) return answer(updated);
+      }
+    }
 
-    await saveCheckoutDraft({ paymentIntentId: paymentIntent.id, userId, customer, cart, total: totalPaid, channel, appPlatform });
+    try {
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: amountCents,
+        currency: currency || 'usd',
+        payment_method_types: ['card'],
+        metadata,
+        description: customer.email ? `NikFoods checkout (${customer.email})` : 'NikFoods checkout',
+      });
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        clientSecret: paymentIntent.client_secret,
-        paymentIntentId: paymentIntent.id,
-        totalAmount: totalPaid,
-        ...creditFields,
-      },
-    });
+      await saveCheckoutDraft({ paymentIntentId: paymentIntent.id, userId, customer, cart, total: totalPaid, channel, appPlatform });
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          clientSecret: paymentIntent.client_secret,
+          paymentIntentId: paymentIntent.id,
+          totalAmount: totalPaid,
+          ...creditFields,
+        },
+      });
+    } finally {
+      if (holdsLock) await releaseIntentCreation(userId, channel);
+    }
   } catch (error) {
     console.error('Payment intent error:', {
       message: error instanceof Error ? error.message : String(error),

@@ -389,6 +389,62 @@ export async function POST(request: NextRequest) {
             );
           }
 
+          // the payment must be this customer's own (prepared by their checkout or their order)
+          const owner = paymentIntent.metadata?.userId;
+          if (owner && owner !== userId) {
+            await giveBackCredit();
+            console.warn('[orders/create] payment of another customer refused', { paymentIntentId, userId });
+            return NextResponse.json(
+              { success: false, error: 'Payment session expired. Please refresh the page.', code: 'PAYMENT_NOT_YOURS' },
+              { status: 403 }
+            );
+          }
+
+          // already paid (or being paid), e.g. from the same checkout open on another device: never attach it to a second order
+          if (['succeeded', 'processing', 'requires_capture'].includes(paymentIntent.status)) {
+            await giveBackCredit();
+            const paidOrder = await db.readOne<{ orderId: string }>('orders', { stripePaymentIntentId: paymentIntentId, user: userId } as never);
+            return NextResponse.json(
+              {
+                success: false,
+                error: 'This order was already paid.',
+                code: 'PAYMENT_ALREADY_MADE',
+                paidOrderId: paidOrder.success && paidOrder.data ? paidOrder.data.orderId : null,
+              },
+              { status: 409 }
+            );
+          }
+          // two requests at the same moment with the same payment (a double tap, two tabs): only the first may make an order
+          try {
+            const claims = await db.getCollectionForOperations<{ _id: string; orderId: string; at: Date }>('paymentIntentClaims');
+            await claims.deleteOne({ _id: paymentIntentId, at: { $lt: new Date(Date.now() - 2 * 60 * 1000) } } as never);
+            await claims.insertOne({ _id: paymentIntentId, orderId: order.orderId, at: new Date() } as never);
+          } catch (claimError) {
+            if ((claimError as { code?: number })?.code === 11000) {
+              await giveBackCredit();
+              return NextResponse.json(
+                { success: false, error: 'This order is already being placed. Please wait a moment.', code: 'PAYMENT_IN_USE' },
+                { status: 409 }
+              );
+            }
+            console.warn('[orders/create] could not claim the payment', claimError instanceof Error ? claimError.message : claimError);
+          }
+
+          const otherOrder = await db.readOne<{ orderId: string }>('orders', {
+            stripePaymentIntentId: paymentIntentId,
+            orderId: { $ne: order.orderId },
+            status: { $ne: 'cancelled' },
+            paymentStatus: { $nin: ['failed', 'refunded'] },
+          } as never);
+          if (otherOrder.success && otherOrder.data) {
+            await giveBackCredit();
+            console.warn('[orders/create] payment already belongs to another order', { paymentIntentId, otherOrderId: otherOrder.data.orderId });
+            return NextResponse.json(
+              { success: false, error: 'This payment is already used by another order. Please refresh the page.', code: 'PAYMENT_IN_USE' },
+              { status: 409 }
+            );
+          }
+
           if (paymentIntent.amount !== amountCents) {
             paymentIntent = await stripe.paymentIntents.update(paymentIntentId, {
               amount: amountCents,
