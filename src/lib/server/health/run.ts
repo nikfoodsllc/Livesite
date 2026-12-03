@@ -41,6 +41,8 @@ export async function runHealthChecks(options: { sendEmails?: boolean; now?: Dat
   } catch (error) {
     return databaseDown(error, options.sendEmails !== false, now);
   }
+  // forget checks that no longer exist
+  await col.deleteMany({ _id: { $nin: ALL_CHECKS.map((c) => c.key) } } as never);
 
   const results = await Promise.all(
     ALL_CHECKS.map(async ({ key, run }): Promise<CheckResult> => {

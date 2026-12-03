@@ -4,7 +4,7 @@ import { getSiteUrl, isTestSite } from '@/lib/siteUrl';
 import { optimoApiKey, optimoMode } from '@/lib/server/optimoRoute/config';
 import { pushMode } from '@/lib/server/push/config';
 import { autocompleteAddress } from '@/lib/server/googlePlaces';
-import { expiryStatus, jwtExpiry, storageStatus, type CheckResult, type HealthStatus } from './rules';
+import { storageStatus, type CheckResult, type HealthStatus } from './rules';
 
 /**
  * One function per outside service the site depends on. Each answers ok / warn / down with one plain sentence, never throws,
@@ -73,7 +73,7 @@ export function checkGooglePlaces(env: Env = process.env): Promise<CheckResult> 
     try {
       const found = await autocompleteAddress('400 Broad St Seattle', apiKey);
       if (found.length === 0) return bad(key, label, 'down', 'Google answered but found no address for a known Seattle address.');
-      return ok(key, label, `Working (${found.length} suggestions for a test address).`);
+      return ok(key, label, `Working (${found.length} suggestion${found.length === 1 ? "" : "s"} for a test address).`);
     } catch (error) {
       return bad(key, label, 'down', `Google refuses address searches: ${short(error)}. Customers see "No addresses found" when adding an address.`);
     }
@@ -169,20 +169,6 @@ export function checkCloudinary(env: Env = process.env): Promise<CheckResult> {
   });
 }
 
-/** Sign in with Apple: its secret is a token that Apple lets live at most 6 months; warns before it runs out. */
-export function checkAppleSignIn(env: Env = process.env, now = new Date()): Promise<CheckResult> {
-  const key = 'apple_signin', label = 'Sign in with Apple';
-  return timed(key, label, async () => {
-    if (!env.APPLE_CLIENT_ID) return ok(key, label, 'Not set up on this site.');
-    const exp = jwtExpiry(env.APPLE_CLIENT_SECRET);
-    if (!exp) return bad(key, label, 'warn', 'APPLE_CLIENT_SECRET is missing or not readable, so its expiry date cannot be checked.');
-    const status = expiryStatus(exp, now);
-    const day = exp.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', year: 'numeric' });
-    if (status === 'ok') return ok(key, label, `Secret valid until ${day}.`);
-    return bad(key, label, status, `The Sign in with Apple secret ${exp < now ? 'expired' : 'expires'} on ${day}. Make a new one (Apple Developer > Keys) and update APPLE_CLIENT_SECRET, or Apple sign-in stops working.`);
-  });
-}
-
 /** The site's own menu and the admin panel answer from outside. */
 export function checkWebsites(env: Env = process.env): Promise<CheckResult> {
   const key = 'websites', label = 'Website menu and admin panel';
@@ -209,6 +195,5 @@ export const ALL_CHECKS: Array<{ key: string; run: (env?: Env) => Promise<CheckR
   { key: 'optimoroute', run: checkOptimoRoute },
   { key: 'push', run: checkPush },
   { key: 'cloudinary', run: checkCloudinary },
-  { key: 'apple_signin', run: (env) => checkAppleSignIn(env) },
   { key: 'websites', run: checkWebsites },
 ];
