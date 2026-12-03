@@ -34,13 +34,37 @@ function snooze() {
   }
 }
 
+/**
+ * Whether the signed-in customer already uses the app (opened it signed in, or ordered in it, in the last 60 days). Signed out or any
+ * error = false. A plain request on purpose: the site's usual helper signs the customer out on an expired session, which a background
+ * check must never do.
+ */
+async function usesApp(): Promise<boolean> {
+  let token: string | null = null;
+  try {
+    token = localStorage.getItem('accessToken');
+  } catch {
+    return false;
+  }
+  if (!token) return false;
+  try {
+    const r = await fetch('/api/account/app-usage', { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok) return false;
+    const j = await r.json();
+    return j?.data?.usesApp === true;
+  } catch {
+    return false;
+  }
+}
+
 const SheetSlide = forwardRef(function SheetSlide(props: TransitionProps & { children: ReactElement }, ref: Ref<unknown>) {
   return <Slide direction="up" ref={ref} easing={{ enter: EASE, exit: EASE }} {...props} />;
 });
 
 /**
  * "Get the NikFoods app": once every 14 days on the home page. A computer sees a QR code (it opens /app, which sends each phone to its
- * store) and both store badges; a phone sees one button for its own store. Never on checkout or the cart (only the home page mounts it).
+ * store) and both store badges; a phone sees one button for its own store. Never on checkout or the cart (only the home page mounts it),
+ * and never for a signed-in customer who already uses the app.
  * On the live site it stays off until APP_PROMO_ON_LIVE_SITE is switched on (src/lib/appStore.ts).
  */
 export default function AppPromo() {
@@ -60,11 +84,18 @@ export default function AppPromo() {
       return;
     }
     if (snoozed()) return;
-    const t = setTimeout(() => {
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      // a signed-in customer who already uses the app does not need the offer
+      if (await usesApp()) return;
+      if (cancelled) return;
       setOpen(true);
       trackEvent('app_promo_view', { reason: 'timer' });
     }, DELAY_MS);
-    return () => clearTimeout(t);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
   }, [params]);
 
   const close = (how: 'close' | 'web') => {
