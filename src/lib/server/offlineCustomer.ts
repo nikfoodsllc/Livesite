@@ -1,4 +1,5 @@
 import { randomBytes } from 'crypto';
+import { subscribeNewAccount } from '@/lib/server/signupSubscription';
 import { ObjectId } from 'mongodb';
 import { db } from '@/lib/server/db';
 import { hashPassword } from '@/lib/password';
@@ -160,6 +161,8 @@ export async function ensureCustomer(customer: CustomerInput, address: OfflineAd
     if (!created.success || !created.id) return { error: 'Could not create the customer account' };
     userId = created.id;
     accountCreated = true;
+    // like a sign-up, a new customer gets the menu and marketing emails (Terms, section 12); an earlier unsubscribe is kept
+    await subscribeNewAccount(email, userId, 'admin_order');
   }
 
   const saved = await addressesOf(userId);
