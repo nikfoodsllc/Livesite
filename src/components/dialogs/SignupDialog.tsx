@@ -244,15 +244,15 @@ export default function SignupDialog({ open, onClose, onSwitchToLogin }: SignupD
       maxWidth="sm"
       PaperProps={{ sx: { borderRadius: isMobile ? 0 : '20px', width: '100%', maxWidth: '480px', m: isMobile ? 0 : 2, backgroundColor: C.bg } }}
     >
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', p: '12px' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pl: 3, pr: '12px', pt: '16px' }}>
+        <Image src="/images/logo.png" alt="NikFoods" width={341} height={136} priority style={{ width: 'auto', height: 60, maxWidth: '70%', objectFit: 'contain', objectPosition: 'left' }} />
         <IconButton onClick={handleClose} aria-label="Close" sx={{ width: 36, height: 36, backgroundColor: C.surface, color: C.ink, '&:hover': { backgroundColor: C.line } }}>
           <IconX size={20} />
         </IconButton>
       </Box>
 
       <Box component="form" onSubmit={submit} noValidate sx={{ px: 3, pb: 1, overflowY: 'auto' }}>
-        <Image src="/images/logo.png" alt="NikFoods" width={150} height={42} style={{ width: 150, height: 42, objectFit: 'contain', objectPosition: 'left', marginBottom: 24 }} />
-        <Typography component="h2" sx={{ fontFamily: 'var(--font-display), Georgia, serif', fontWeight: 700, fontSize: 34, lineHeight: 1.15, color: C.ink, mb: 3 }}>
+        <Typography component="h2" sx={{ fontFamily: 'var(--font-display), Georgia, serif', fontWeight: 700, fontSize: 34, lineHeight: 1.15, color: C.ink, mt: 2, mb: 3 }}>
           Create your account
         </Typography>
 
