@@ -83,11 +83,12 @@ export function toCustomerOrder<T extends object>(order: T): Omit<T, (typeof INT
         ? {
             ...line,
             items: (line.items as Array<Record<string, unknown>>).map((item) => {
-              if (item && ('originalDeliveryDate' in item || 'adminNote' in item || 'softEdits' in item)) {
-                const { originalDeliveryDate: _original, adminNote: _note, softEdits: _edits, ...rest } = item;
+              if (item && ('originalDeliveryDate' in item || 'adminNote' in item || 'softEdits' in item || 'addedFrom' in item)) {
+                const { originalDeliveryDate: _original, adminNote: _note, softEdits: _edits, addedFrom: _from, ...rest } = item;
                 void _original;
                 void _note;
                 void _edits;
+                void _from;
                 return rest;
               }
               return item;
