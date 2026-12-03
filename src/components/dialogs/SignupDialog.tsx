@@ -155,7 +155,6 @@ export default function SignupDialog({ open, onClose, onSwitchToLogin }: SignupD
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [privacy, setPrivacy] = useState(false);
-  const [notify, setNotify] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -189,7 +188,6 @@ export default function SignupDialog({ open, onClose, onSwitchToLogin }: SignupD
           password,
           phone: phone.replace(/\D/g, ''),
           acceptPrivacyPolicy: privacy,
-          acceptNotifications: notify,
         }),
       });
       const data = await response.json();
@@ -219,7 +217,6 @@ export default function SignupDialog({ open, onClose, onSwitchToLogin }: SignupD
     setPhone('');
     setPassword('');
     setPrivacy(false);
-    setNotify(false);
     setErrors({});
   };
 
@@ -272,9 +269,6 @@ export default function SignupDialog({ open, onClose, onSwitchToLogin }: SignupD
             <Box component="a" href="/terms" target="_blank" rel="noopener" onClick={(e: React.MouseEvent) => e.stopPropagation()} sx={linkSx}>Terms</Box>
           </Typography>
           {!!errors.privacy && <Typography sx={{ fontSize: 13, color: C.red, mt: '4px' }}>{errors.privacy}</Typography>}
-        </Check>
-        <Check on={notify} onToggle={() => setNotify((v) => !v)}>
-          <Typography sx={{ fontSize: 14, color: C.body }}>Send me menu and order updates</Typography>
         </Check>
 
         {!!errors.general && (

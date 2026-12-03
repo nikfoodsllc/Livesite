@@ -10,7 +10,8 @@ export interface MenuSubscription {
   subscribedAt: Date;
   consentGiven: boolean;
   isActive: boolean;          // For unsubscribe functionality
-  source: 'home_modal';
+  /** home_modal = the old 'Get menu alerts' box (removed); signup = added when the account was created (Terms, section 12) */
+  source: 'home_modal' | 'signup';
   createdAt: Date;
   updatedAt: Date;
 }
