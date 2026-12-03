@@ -567,6 +567,14 @@ export default function CheckoutPage() {
   // goes up each time the server updated the amount of the payment; the Stripe form (and Apple Pay) then fetches the new amount
   const [paymentAmountVersion, setPaymentAmountVersion] = useState(0);
   const [paymentIntentId, setPaymentIntentId] = useState<string | null>(null);
+  // the newest payment id at once (state only updates on the next render), and the request that is making one: a second request while the
+  // first is on its way waits for it and uses its payment instead of making another (that used to leave a second "Incomplete" payment in Stripe)
+  const paymentIntentIdRef = useRef<string | null>(null);
+  const intentCreateRef = useRef<Promise<void> | null>(null);
+  const rememberPaymentIntentId = useCallback((id: string | null) => {
+    paymentIntentIdRef.current = id;
+    setPaymentIntentId(id);
+  }, []);
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
   // store credit: what the customer has, whether it is switched on, and what the server last said this checkout uses
   const [creditBalance, setCreditBalance] = useState(0);
@@ -1092,6 +1100,19 @@ export default function CheckoutPage() {
 
     setIsInitializingPayment(true);
 
+    // another request is already making this checkout's payment: wait for it, then update that payment
+    if (!paymentIntentIdRef.current && intentCreateRef.current) {
+      await intentCreateRef.current;
+    }
+    const sendIntentId = paymentIntentIdRef.current ?? undefined;
+    let creationDone: (() => void) | null = null;
+    if (!sendIntentId) {
+      const creation = new Promise<void>((resolve) => {
+        creationDone = resolve;
+      });
+      intentCreateRef.current = creation;
+    }
+
     try {
       const response = await authenticatedFetch('/api/checkout/payment-intent', {
         method: 'POST',
@@ -1101,7 +1122,7 @@ export default function CheckoutPage() {
           tipPercentage,
           tipAmount: customTip ?? undefined,
           currency: 'usd',
-          paymentIntentId: paymentIntentId ?? undefined,
+          paymentIntentId: sendIntentId,
           useStoreCredit: useCredit && creditBalance > 0,
           orderId: pendingOrderId ?? undefined,
           confirmationTokenId,
@@ -1138,7 +1159,7 @@ export default function CheckoutPage() {
 
       if (data.data.coveredByCredit === true) {
         // the store credit pays for everything: no card form
-        setPaymentIntentId(null);
+        rememberPaymentIntentId(null);
         setPaymentClientSecret(null);
         return { feeRegion };
       }
@@ -1148,7 +1169,7 @@ export default function CheckoutPage() {
         return false;
       }
 
-      setPaymentIntentId(intentId);
+      rememberPaymentIntentId(intentId);
       setPaymentClientSecret(clientSecret);
       setPaymentAmountVersion((v) => v + 1);
       return { feeRegion };
@@ -1163,12 +1184,17 @@ export default function CheckoutPage() {
       return false;
     } finally {
       setIsInitializingPayment(false);
+      if (creationDone) {
+        (creationDone as () => void)();
+        intentCreateRef.current = null;
+      }
     }
   }, [
     authenticatedFetch,
     cart,
     handleClosedDays,
     paymentIntentId,
+    rememberPaymentIntentId,
     paymentMethod,
     pendingOrderId,
     tipPercentage,
@@ -1292,7 +1318,7 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (!canLoadPaymentIntent()) {
       setPaymentClientSecret(null);
-      setPaymentIntentId(null);
+      rememberPaymentIntentId(null);
       setPendingOrderId(null);
       return;
     }
