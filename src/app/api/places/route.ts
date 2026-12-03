@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { autocompleteAddress } from '@/lib/server/googlePlaces';
 
 export async function GET(request: NextRequest) {
   try {
@@ -22,27 +23,20 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Call Google Maps Autocomplete API - restricted to Washington state
-    const googleUrl = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(
-      input
-    )}&key=${apiKey}&types=address&location=47.7511,-120.7401&radius=150000&strictbounds=true`;
-
-    const response = await fetch(googleUrl);
-    const data = await response.json();
-
-    if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') {
-      console.error('Google Places API error:', data.status, data.error_message);
-      return NextResponse.json(
-        { error: data.error_message || 'Failed to fetch address suggestions' },
-        { status: 500 }
-      );
+    // Google Places API (New), Washington addresses only (see lib/server/googlePlaces.ts)
+    let predictions;
+    try {
+      predictions = await autocompleteAddress(input.trim(), apiKey, searchParams.get('sessiontoken'));
+    } catch (err) {
+      console.error('Google Places API error:', err instanceof Error ? err.message : String(err));
+      return NextResponse.json({ error: 'Failed to fetch address suggestions' }, { status: 502 });
     }
 
     return NextResponse.json(
       {
         data: {
           data: {
-            predictions: data.predictions || [],
+            predictions,
           },
         },
       },
