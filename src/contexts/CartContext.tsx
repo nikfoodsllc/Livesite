@@ -98,6 +98,7 @@ async function convertLocalCartToCart(
         comboSelections: localItem.comboSelections,
         notes: localItem.notes,
         listingType: localItem.listingType,
+        ...(localItem.addedFrom === 'upsell' ? { addedFrom: 'upsell' as const } : {}),
         price: localItem.unitPrice,
         subtotal: localItem.totalPrice,
         totalPrice: localItem.totalPrice,
