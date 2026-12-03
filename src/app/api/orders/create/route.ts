@@ -414,6 +414,22 @@ export async function POST(request: NextRequest) {
               { status: 409 }
             );
           }
+          // two requests at the same moment with the same payment (a double tap, two tabs): only the first may make an order
+          try {
+            const claims = await db.getCollectionForOperations<{ _id: string; orderId: string; at: Date }>('paymentIntentClaims');
+            await claims.deleteOne({ _id: paymentIntentId, at: { $lt: new Date(Date.now() - 2 * 60 * 1000) } } as never);
+            await claims.insertOne({ _id: paymentIntentId, orderId: order.orderId, at: new Date() } as never);
+          } catch (claimError) {
+            if ((claimError as { code?: number })?.code === 11000) {
+              await giveBackCredit();
+              return NextResponse.json(
+                { success: false, error: 'This order is already being placed. Please wait a moment.', code: 'PAYMENT_IN_USE' },
+                { status: 409 }
+              );
+            }
+            console.warn('[orders/create] could not claim the payment', claimError instanceof Error ? claimError.message : claimError);
+          }
+
           const otherOrder = await db.readOne<{ orderId: string }>('orders', {
             stripePaymentIntentId: paymentIntentId,
             orderId: { $ne: order.orderId },

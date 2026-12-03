@@ -1389,7 +1389,19 @@ export default function CheckoutPage() {
     setServerCredit(null);
   };
 
+  // a fast double tap / double click on Pay must not place the order twice: the second press is ignored while the first runs
+  const placingOrderRef = useRef(false);
   const handlePlaceOrder = async (): Promise<void> => {
+    if (placingOrderRef.current) return;
+    placingOrderRef.current = true;
+    try {
+      await placeOrderOnce();
+    } finally {
+      placingOrderRef.current = false;
+    }
+  };
+
+  const placeOrderOnce = async (): Promise<void> => {
     setError('');
     setShowValidationErrors(false);
     setValidationErrors([]);
