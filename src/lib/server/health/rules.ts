@@ -53,7 +53,8 @@ export function nextState(prev: CheckState | null, result: CheckResult, now: Dat
   if (result.status === 'ok') {
     const recovered = Boolean(prev?.alertedStatus);
     return {
-      state: { ...base, failCount: 0, since: prev && prev.status === 'ok' ? prev.since : now, lastOkAt: now },
+      // alert marks are cleared explicitly (null), because the saved record is updated field by field
+      state: { ...base, failCount: 0, since: prev && prev.status === 'ok' ? prev.since : now, lastOkAt: now, alertedStatus: null, lastAlertAt: null },
       action: recovered ? 'recovered' : null,
     };
   }
