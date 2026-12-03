@@ -10,7 +10,7 @@ import AllergenIcon from '@/components/common/AllergenIcon';
 const ACCENT = '#B45309';
 
 /** The tick list: one row per allergen (badge + name). Ticked allergens are skipped: every dish containing them is hidden. */
-function AllergenChecklist() {
+export function AllergenChecklist() {
   const { skipAllergens, setSkipAllergens } = useHeader();
   const toggle = (key: string) => setSkipAllergens(skipAllergens.includes(key) ? skipAllergens.filter((k) => k !== key) : [...skipAllergens, key]);
   return (
@@ -50,6 +50,9 @@ function AllergenChecklist() {
  * The filter is hidden until the menu's allergens are filled in (an untagged dish would look safe). To show it again set
  * NEXT_PUBLIC_SHOW_SKIP_ALLERGENS=on in Vercel (livesite project) and redeploy.
  */
+/** whether the allergen filter is switched on for this site (see below) */
+export const skipAllergensEnabled = () => process.env.NEXT_PUBLIC_SHOW_SKIP_ALLERGENS === 'on';
+
 export default function SkipAllergensControl({ variant }: { variant: 'pill' | 'icon' | 'row' }) {
   if (process.env.NEXT_PUBLIC_SHOW_SKIP_ALLERGENS !== 'on') return null;
   return <SkipAllergensControlInner variant={variant} />;
