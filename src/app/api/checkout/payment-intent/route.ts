@@ -179,10 +179,16 @@ export async function POST(request: NextRequest) {
     const creditFields = { creditApplied, cardAmount: toDollars(credit.cardCents), balance: toDollars(credit.balanceCents), platformFee: credit.platformFee, tax: credit.tax, total: credit.total, feeRegion, cardCountry };
 
     if (amountCents <= 0) {
-      // the credit pays for everything: there is no card payment. An earlier card session for this checkout is closed.
+      // the credit pays for everything: there is no card payment. An earlier card session for this checkout is closed: the one the page
+      // sent, or (after a reload) the customer's open checkout payment, so it does not stay in Stripe as "Incomplete"
+      if (!paymentIntentId && !pendingOrderId) paymentIntentId = (await findReusablePaymentIntent(stripe, userId, channel)) ?? undefined;
       if (paymentIntentId) {
         try {
-          await stripe.paymentIntents.cancel(paymentIntentId);
+          // only this customer's own payment that can still be closed (never someone else's, never a paid one)
+          const pi = await stripe.paymentIntents.retrieve(paymentIntentId);
+          const closable = ['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(pi.status);
+          if (pi.metadata?.userId === userId && closable) await stripe.paymentIntents.cancel(paymentIntentId);
+          else if (pi.metadata?.userId !== userId) console.warn('[payment-intent] did not close a payment that is not this customer\'s', { paymentIntentId, userId });
         } catch (cancelError) {
           console.warn('[payment-intent] could not close the card session that store credit made unnecessary', cancelError instanceof Error ? cancelError.message : cancelError);
         }
