@@ -71,6 +71,18 @@ async function lookupCustomer(userId: string): Promise<{ name?: string; email?: 
   }
 }
 
+/** The payment saved on the customer's own unpaid order, or null. */
+async function orderPaymentIntentId(orderId: string, userId: string): Promise<string | null> {
+  try {
+    const orders = await db.getCollectionForOperations<{ orderId: string; stripePaymentIntentId?: string }>('orders');
+    const order = await orders.findOne({ orderId, user: userId, paymentStatus: { $in: ['unpaid', 'failed'] } } as never, { projection: { stripePaymentIntentId: 1 } });
+    return order?.stripePaymentIntentId ?? null;
+  } catch (error) {
+    console.warn('[payment-intent] could not read the order\'s payment', error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
 /**
  * POST /api/checkout/payment-intent
  * Creates or updates a Stripe PaymentIntent from cart totals only (no order yet).
@@ -101,9 +113,19 @@ export async function POST(request: NextRequest) {
     const channel = channelOf(request.headers);
     const appPlatform = appPlatformOf(request.headers) ?? undefined;
     const body: PaymentIntentRequest = await request.json();
-    const { cart, tipPercentage, currency, paymentIntentId } = body;
+    const { cart, tipPercentage, currency } = body;
+    let paymentIntentId = body.paymentIntentId;
     const useStoreCredit = body.useStoreCredit === true;
     const pendingOrderId = typeof body.orderId === 'string' ? body.orderId : undefined;
+    // a retry of an order that already exists always pays the payment saved on that order. The app could hold another payment (it had set up
+    // two at once): charging that one left the order unpaid although the customer paid.
+    if (pendingOrderId) {
+      const own = await orderPaymentIntentId(pendingOrderId, userId);
+      if (own && own !== paymentIntentId) {
+        console.warn('[payment-intent] retry used another payment than the order holds; using the order\'s', { orderId: pendingOrderId, sent: paymentIntentId ?? null, own });
+        paymentIntentId = own;
+      }
+    }
 
     if (!cart || !cart.days || cart.days.length === 0) {
       return NextResponse.json({ success: false, error: 'Cart is empty' }, { status: 400 });

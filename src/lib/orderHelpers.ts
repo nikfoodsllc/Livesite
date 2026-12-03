@@ -178,7 +178,7 @@ export function getStatusColor(status: Order['status']): string {
  */
 export function getStatusLabel(status: Order['status']): string {
   const labels: Record<Order['status'], string> = {
-    pending: 'Pending',
+    pending: 'Created',
     confirmed: 'Confirmed',
     preparing: 'Preparing',
     ready: 'Ready',

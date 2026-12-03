@@ -1,6 +1,7 @@
 import { markDraftConverted } from '@/lib/server/checkoutDrafts';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/server/db';
+import { linkOrphanPayment } from '@/lib/server/orphanPayment';
 import { Order } from '@/types/order';
 import { sendOrderConfirmationEmail, sendPaymentFailedEmail } from '@/lib/email';
 import Stripe from 'stripe';
@@ -86,9 +87,13 @@ export async function POST(request: NextRequest) {
         await markDraftConverted(paymentIntent.id, paymentIntent.metadata?.userId);
 
         // Find order by stripePaymentIntentId
-        const orderResult = await db.readOne<Order>('orders', {
+        let orderResult = await db.readOne<Order>('orders', {
           stripePaymentIntentId: paymentIntent.id,
         });
+        // no order points at this payment: link the unpaid order it was meant for (the app had set up two payments at once)
+        if ((!orderResult.success || !orderResult.data) && (await linkOrphanPayment(stripe, paymentIntent))) {
+          orderResult = await db.readOne<Order>('orders', { stripePaymentIntentId: paymentIntent.id });
+        }
 
         if (!orderResult.success || !orderResult.data) {
           console.error(`[Webhook] Order not found for PaymentIntent: ${paymentIntent.id}`);
@@ -181,9 +186,13 @@ export async function POST(request: NextRequest) {
         }
 
         // Find order by stripePaymentIntentId
-        const orderResult = await db.readOne<Order>('orders', {
+        let orderResult = await db.readOne<Order>('orders', {
           stripePaymentIntentId: charge.payment_intent.toString(),
         });
+        // same as payment_intent.succeeded: the charge may arrive first
+        if ((!orderResult.success || !orderResult.data) && (await linkOrphanPayment(stripe, charge.payment_intent.toString()))) {
+          orderResult = await db.readOne<Order>('orders', { stripePaymentIntentId: charge.payment_intent.toString() });
+        }
 
         if (!orderResult.success || !orderResult.data) {
           console.error(`[Webhook] Order not found for PaymentIntent: ${charge.payment_intent}`);
