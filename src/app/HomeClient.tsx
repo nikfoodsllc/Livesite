@@ -5,7 +5,6 @@ import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Box, Container, Typography, IconButton, CircularProgress, Skeleton, Tabs, Tab, GlobalStyles, InputBase } from '@mui/material';
 import { IconChevronLeft, IconChevronRight, IconSearch, IconX } from '@tabler/icons-react';
 import Footer from '@/components/layout/Footer';
-import DeliveryLocationBar from '@/components/layout/DeliveryLocationBar';
 import HomeBanners from '@/components/banners/HomeBanners';
 import CategoryCard from '@/components/cards/CategoryCard';
 import FoodCard from '@/components/cards/FoodCard';
@@ -1604,11 +1603,6 @@ export default function HomeClient({ initialMenu = null }: { initialMenu?: HomeM
 
         {/* Menu Subscription Section */}
         <MenuSubscriptionSection user={user} />
-
-        {/* Delivery Location Bar */}
-        <Container maxWidth="lg" sx={{ mt: { xs: 3, md: 1.5 }, mb: { xs: 2, md: 2.5 } }}>
-          <DeliveryLocationBar />
-        </Container>
 
         {/* Menu search */}
         <Container maxWidth="lg" sx={{ mb: { xs: 1, md: 1.5 } }}>

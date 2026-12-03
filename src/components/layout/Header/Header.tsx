@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useScrollDetection } from '@/hooks/useScrollDetection';
 import {
   AppBar,
@@ -36,6 +36,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
 import { useHeader } from '@/contexts/HeaderContext';
 import ProfilePopup from './ProfilePopup';
+import DeliverTo from './DeliverTo';
+import PreferencesControl from './PreferencesControl';
 import SkipAllergensControl from './SkipAllergensControl';
 
 interface HeaderProps {
@@ -48,6 +50,10 @@ export default function Header({
   const theme = useTheme();
   const router = useRouter();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const pathname = usePathname() ?? '';
+  // "Deliver to" sits next to the logo (on a phone too, now that Vegetarian / Eco / Allergens are one Preferences button); checkout and the pay
+  // page choose the address themselves
+  const showDeliverTo = !pathname.startsWith('/checkout') && !pathname.startsWith('/pay');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { isScrolled, scrollY, scrollDirection } = useScrollDetection(10);
   const { user } = useAuth();
@@ -116,7 +122,8 @@ export default function Header({
               px: 0, // the Container above already gives the 16px phone gutters; with five icons the header needs the room
             }}
           >
-            {/* Logo Section */}
+            {/* Logo Section (and, on a computer, Deliver to next to it) */}
+            <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0, flex: { xs: 1, md: 'none' } }}>
             <Box
               onClick={() => router.push('/')}
               sx={{
@@ -142,6 +149,8 @@ export default function Header({
                   maxWidth: isMobile ? 'min(104px, 26vw)' : '160px',
                 }}
               />
+            </Box>
+            {showDeliverTo && <DeliverTo compact={isMobile} />}
             </Box>
 
             {/* Desktop Actions */}
@@ -356,96 +365,8 @@ export default function Header({
                   </Badge>
                 </IconButton>
 
-                {/* Mobile Vegetarian Toggle */}
-                <Tooltip title="Show vegetarian dishes only" arrow enterTouchDelay={300} leaveTouchDelay={2500}>
-                  <Box
-                    sx={{
-                      display: { xs: 'flex', md: 'none' },
-                    '@media (max-width:349px)': { display: 'none' },
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: 44,
-                      height: 44,
-                      borderRadius: '8px',
-                      backgroundColor: vegOnly
-                        ? 'rgba(76, 175, 80, 0.12)'
-                        : 'rgba(0, 0, 0, 0.04)',
-                      border: vegOnly
-                        ? `1px solid ${theme.palette.success.main}`
-                        : '1px solid transparent',
-                      transition: 'all 0.2s ease',
-                      cursor: 'pointer',
-                      '&:hover': {
-                        backgroundColor: vegOnly
-                          ? 'rgba(76, 175, 80, 0.2)'
-                          : 'rgba(184, 137, 59, 0.12)',
-                      },
-                    }}
-                    onClick={() => setVegOnly(!vegOnly)}
-                    role="switch"
-                    aria-checked={vegOnly}
-                    aria-label="Toggle vegetarian filter"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setVegOnly(!vegOnly);
-                      }
-                    }}
-                  >
-                    <IconLeaf
-                      size={18}
-                      color={vegOnly ? theme.palette.success.main : theme.palette.text.secondary}
-                    />
-                  </Box>
-                </Tooltip>
-
-                {/* Mobile Eco containers Toggle */}
-                <Tooltip title="Preselect eco containers" arrow enterTouchDelay={300} leaveTouchDelay={2500}>
-                  <Box
-                    sx={{
-                      display: { xs: 'flex', md: 'none' },
-                    '@media (max-width:349px)': { display: 'none' },
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: 44,
-                      height: 44,
-                      borderRadius: '8px',
-                      backgroundColor: ecoPreselect
-                        ? 'rgba(138, 100, 32, 0.12)'
-                        : 'rgba(0, 0, 0, 0.04)',
-                      border: ecoPreselect
-                        ? `1px solid ${'#8A6420'}`
-                        : '1px solid transparent',
-                      transition: 'all 0.2s ease',
-                      cursor: 'pointer',
-                      '&:hover': {
-                        backgroundColor: ecoPreselect
-                          ? 'rgba(138, 100, 32, 0.2)'
-                          : 'rgba(184, 137, 59, 0.12)',
-                      },
-                    }}
-                    onClick={() => setEcoPreselect(!ecoPreselect)}
-                    role="switch"
-                    aria-checked={ecoPreselect}
-                    aria-label="Toggle eco containers"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setEcoPreselect(!ecoPreselect);
-                      }
-                    }}
-                  >
-                    <IconRecycle
-                      size={18}
-                      color={ecoPreselect ? '#8A6420' : theme.palette.text.secondary}
-                    />
-                  </Box>
-                </Tooltip>
-
-                {/* Mobile Skip allergens */}
-                <SkipAllergensControl variant="icon" />
+                {/* Vegetarian, Eco containers and Skip allergens in one Preferences button (frees room on a phone) */}
+                <PreferencesControl />
 
                 {/* User Icon or Menu Button */}
                 {user ? (
