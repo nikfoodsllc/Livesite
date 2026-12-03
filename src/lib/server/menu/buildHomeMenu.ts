@@ -16,6 +16,7 @@ import { publicImageFields } from '@/lib/server/menu/itemImages';
 import { markSoldOutOptions, stockRemainingByFood } from '@/lib/server/stock';
 import { cleanAllergens } from '@/lib/allergens';
 import { pruneEmptyCategories } from '@/lib/server/menu/pruneEmptyCategories';
+import { isWaitingForNewMenu } from '@/lib/server/menu/waitingForNewMenu';
 
 interface CategoryFoodMapping {
   categoryId: MongoObjectId | { toString(): string };
@@ -347,7 +348,10 @@ export async function buildHomeMenu(): Promise<HomeMenuPayload> {
         applySubCategoryTags(categoryId, Object.values(dayWiseItems).flat(), tagMapByParent);
       }
 
-      response.dayWiseItems = dayWiseItems;
+      // only this category's locked rows on the open days (next week's repeats, the new menu is not uploaded yet): not shown
+      const lockedIds = Array.isArray(meta.dayWiseLockedItemIds) ? (meta.dayWiseLockedItemIds as unknown[]).map(String) : [];
+      const onOpenDays = Object.values(dayWiseItems).flat().map((entry) => String(entry._id));
+      response.dayWiseItems = isWaitingForNewMenu(lockedIds, onOpenDays) ? {} : dayWiseItems;
     }
 
     categoryItems[categoryId] = response;

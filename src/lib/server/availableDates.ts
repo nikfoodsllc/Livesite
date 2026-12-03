@@ -506,6 +506,9 @@ export async function findClosedLines(lines: LineToCheck[]): Promise<ClosedLine[
 
   // items whose category an admin switched to Unavailable cannot be ordered either (null = could not read: never block)
   const hidden = await loadHiddenLookup(checked.map((l) => l.foodItemId).filter((id): id is string => !!id));
+  // a Food Menu that is waiting for its new menu (only locked rows left on its open days) cannot be ordered from either
+  const { loadWaitingCategoryIds } = await import('./menu/waitingForNewMenu');
+  const waitingCategories = await loadWaitingCategoryIds();
 
   const closed: ClosedLine[] = [];
   for (const line of checked) {
@@ -521,6 +524,13 @@ export async function findClosedLines(lines: LineToCheck[]): Promise<ClosedLine[
     }
     const doc = docs.get(line.date);
     const kind = kinds[0];
+    if (kind === 'day-wise' && waitingCategories.size > 0 && hidden && line.foodItemId) {
+      const listed = (hidden.mappingsByItem.get(line.foodItemId) ?? []).filter((m) => m.mappingType === 'DAY_WISE' && String(m.day ?? '').trim() === line.date);
+      if (listed.length > 0 && listed.every((m) => waitingCategories.has(m.categoryId))) {
+        closed.push({ date: line.date, foodItemId: line.foodItemId, kind, closesAt: new Date().toISOString(), name: line.name, reason: 'disabled' });
+        continue;
+      }
+    }
     if (hidden && line.foodItemId && itemHiddenForLine(hidden.mappingsByItem.get(line.foodItemId) ?? [], hidden.categories, line.date, kind)) {
       closed.push({ date: line.date, foodItemId: line.foodItemId, kind, closesAt: new Date().toISOString(), name: line.name, reason: 'disabled' });
       continue;
