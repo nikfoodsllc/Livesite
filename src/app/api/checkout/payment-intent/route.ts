@@ -230,6 +230,20 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // a payment id sent by the browser is only used when it is this customer's own (a stale page, or someone else's id, never touches it)
+    if (paymentIntentId) {
+      let owner: string | null = null;
+      try {
+        owner = (await stripe.paymentIntents.retrieve(paymentIntentId)).metadata?.userId ?? null;
+      } catch {
+        owner = null;
+      }
+      if (owner !== userId) {
+        console.warn('[payment-intent] ignored a payment that is not this customer\'s', { paymentIntentId, userId });
+        paymentIntentId = undefined;
+      }
+    }
+
     // no payment sent (a new visit, a reload, or a second request while the first was still on its way): use the customer's own open
     // checkout payment again instead of making another one, so leaving checkout leaves at most one "Incomplete" payment in Stripe
     let reused = false;

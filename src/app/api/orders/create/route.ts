@@ -389,6 +389,40 @@ export async function POST(request: NextRequest) {
             );
           }
 
+          // the payment must be this customer's own (prepared by their checkout or their order)
+          const owner = paymentIntent.metadata?.userId;
+          if (owner && owner !== userId) {
+            await giveBackCredit();
+            console.warn('[orders/create] payment of another customer refused', { paymentIntentId, userId });
+            return NextResponse.json(
+              { success: false, error: 'Payment session expired. Please refresh the page.', code: 'PAYMENT_NOT_YOURS' },
+              { status: 403 }
+            );
+          }
+
+          // already paid (or being paid), e.g. from the same checkout open on another device: never attach it to a second order
+          if (['succeeded', 'processing', 'requires_capture'].includes(paymentIntent.status)) {
+            await giveBackCredit();
+            return NextResponse.json(
+              { success: false, error: 'This payment was already made. Please refresh the page to see your order.', code: 'PAYMENT_ALREADY_MADE' },
+              { status: 409 }
+            );
+          }
+          const otherOrder = await db.readOne<{ orderId: string }>('orders', {
+            stripePaymentIntentId: paymentIntentId,
+            orderId: { $ne: order.orderId },
+            status: { $ne: 'cancelled' },
+            paymentStatus: { $nin: ['failed', 'refunded'] },
+          } as never);
+          if (otherOrder.success && otherOrder.data) {
+            await giveBackCredit();
+            console.warn('[orders/create] payment already belongs to another order', { paymentIntentId, otherOrderId: otherOrder.data.orderId });
+            return NextResponse.json(
+              { success: false, error: 'This payment is already used by another order. Please refresh the page.', code: 'PAYMENT_IN_USE' },
+              { status: 409 }
+            );
+          }
+
           if (paymentIntent.amount !== amountCents) {
             paymentIntent = await stripe.paymentIntents.update(paymentIntentId, {
               amount: amountCents,
