@@ -1,4 +1,5 @@
 'use client';
+import { Suspense } from 'react';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Box, Container, Typography, IconButton, CircularProgress, Skeleton, Tabs, Tab, GlobalStyles, InputBase } from '@mui/material';
@@ -25,7 +26,7 @@ import { DayOption } from '@/lib/dayAvailabilityClient';
 import { useNotifications, showErrorNotification } from '@/components/common/NotificationSystem';
 import { PST_TIMEZONE, getPSTWeekday, createPSTDate } from '@/lib/timezone';
 import MenuSubscriptionSection from '@/components/home/MenuSubscriptionSection';
-import AppStoreSection from '@/components/home/AppStoreSection';
+import AppPromo from '@/components/home/AppPromo';
 import StickyCartBar from '@/components/home/StickyCartBar';
 import DayChips, { dayAnchorId, DAY_SCROLL_MARGIN } from '@/components/home/DayChips';
 import CategoryRail from '@/components/home/CategoryRail';
@@ -1593,7 +1594,10 @@ export default function HomeClient({ initialMenu = null }: { initialMenu?: HomeM
       <Box component="main" sx={{ flex: 1 }}>
 
         {/* The app, right above the banners */}
-        <AppStoreSection />
+        {/* "Get the NikFoods app" popup (staging only until the Android app is live, see lib/appStore.ts) */}
+        <Suspense fallback={null}>
+          <AppPromo />
+        </Suspense>
 
         {/* Banners the admin set up (the original hero when there are none) */}
         <HomeBanners onOpenCategory={(id) => setSelectedCategory(id)} />
