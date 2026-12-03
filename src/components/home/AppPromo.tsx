@@ -87,16 +87,34 @@ export default function AppPromo() {
     }
     if (snoozed()) return;
     let cancelled = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let waited = 0;
+    // never on top of something the customer is doing: another dialog, sheet or menu is open, or they are typing
+    const busy = () => {
+      if (document.querySelector('.MuiModal-root, [role="dialog"], [role="menu"], [role="listbox"]')) return true;
+      const el = document.activeElement as HTMLElement | null;
+      return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+    };
+    const tryShow = () => {
+      if (cancelled) return;
+      if (busy()) {
+        // check again shortly; after two minutes of activity leave it for another visit
+        waited += 1500;
+        if (waited < 120000) retry = setTimeout(tryShow, 1500);
+        return;
+      }
+      setOpen(true);
+      trackEvent('app_promo_view', { reason: 'timer' });
+    };
     const t = setTimeout(async () => {
       // a signed-in customer who already uses the app does not need the offer
       if (await usesApp()) return;
-      if (cancelled) return;
-      setOpen(true);
-      trackEvent('app_promo_view', { reason: 'timer' });
+      tryShow();
     }, DELAY_MS);
     return () => {
       cancelled = true;
       clearTimeout(t);
+      if (retry) clearTimeout(retry);
     };
   }, [params]);
 
