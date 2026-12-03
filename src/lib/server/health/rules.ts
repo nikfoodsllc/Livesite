@@ -28,8 +28,8 @@ export interface CheckState {
   lastCheckedAt: Date;
   lastOkAt?: Date;
   /** the status the last alert email was about (cleared when it is working again) */
-  alertedStatus?: HealthStatus;
-  lastAlertAt?: Date;
+  alertedStatus?: HealthStatus | null;
+  lastAlertAt?: Date | null;
 }
 
 /** A "down" result must repeat once (two runs, 15 minutes apart) before anyone is emailed, so a one-off blip never alerts. */
