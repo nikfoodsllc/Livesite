@@ -60,7 +60,7 @@ function Field({
   const [hidden, setHidden] = useState(true);
   const id = `signup-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`;
   return (
-    <Box sx={{ mb: 2 }}>
+    <Box sx={{ mb: 2, minWidth: 0 }}>
       <Typography component="label" htmlFor={id} sx={{ display: 'block', fontWeight: 600, fontSize: 14, color: C.body, mb: '6px' }}>
         {label}
       </Typography>
@@ -91,6 +91,7 @@ function Field({
           sx={{
             flex: 1,
             minWidth: 0,
+            width: '100%',
             border: 0,
             outline: 0,
             background: 'transparent',
@@ -255,7 +256,7 @@ export default function SignupDialog({ open, onClose, onSwitchToLogin }: SignupD
           Create your account
         </Typography>
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '12px' }}>
           <Field label="First name" value={firstName} onChange={(v) => { setFirstName(v); clear('firstName'); }} error={errors.firstName} autoComplete="given-name" />
           <Field label="Last name" value={lastName} onChange={(v) => { setLastName(v); clear('lastName'); }} error={errors.lastName} autoComplete="family-name" />
         </Box>
