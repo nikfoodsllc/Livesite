@@ -2,35 +2,34 @@
 
 import React, { useState } from 'react';
 import Image from 'next/image';
-import {
-  Dialog,
-  DialogContent,
-  Box,
-  Typography,
-  TextField,
-  Button,
-  InputAdornment,
-  IconButton,
-  Link,
-  useTheme,
-  useMediaQuery,
-  Checkbox,
-  FormControlLabel,
-} from '@mui/material';
-import {
-  IconMail,
-  IconLock,
-  IconEye,
-  IconEyeOff,
-  IconX,
-  IconUser,
-  IconPhone,
-} from '@tabler/icons-react';
-import { useApiClient } from '@/hooks/useApiClient';
+import { Dialog, Box, Typography, IconButton, ButtonBase, CircularProgress, useTheme, useMediaQuery } from '@mui/material';
+import { IconEye, IconEyeOff, IconX, IconCheck } from '@tabler/icons-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { trackAuth } from '@/lib/analytics';
-import { passwordProblem, validatePassword } from '@/lib/password';
-import PasswordRequirements from '@/components/common/PasswordRequirements';
+import { passwordProblem } from '@/lib/password';
+
+/**
+ * Create account: the same screen as the iPhone app (app/signup.tsx), same words, order and look.
+ * Keep the two in step when either changes.
+ */
+
+// the app's colours (nikfoods-mobile constants/theme.ts)
+const C = {
+  bg: '#FAF7F2',
+  surface: '#F3EEE6',
+  ink: '#1A1410',
+  ivory: '#FBF8F2',
+  body: '#463E37',
+  muted: '#857C72',
+  faint: '#B2A99F',
+  line: '#E8E1D6',
+  brand: '#f89c35',
+  brandDark: '#B4690E',
+  onBrand: '#2A1700',
+  red: '#DC2626',
+  redBg: '#FEF2F2',
+  white: '#FFFFFF',
+};
 
 interface SignupDialogProps {
   open: boolean;
@@ -38,140 +37,193 @@ interface SignupDialogProps {
   onSwitchToLogin?: () => void;
 }
 
-export default function SignupDialog({
-  open,
-  onClose,
-  onSwitchToLogin,
-}: SignupDialogProps) {
+function Field({
+  label,
+  value,
+  onChange,
+  error,
+  type = 'text',
+  secure,
+  autoComplete,
+  inputMode,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+  type?: string;
+  secure?: boolean;
+  autoComplete?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
+}) {
+  const [focus, setFocus] = useState(false);
+  const [hidden, setHidden] = useState(true);
+  const id = `signup-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+  return (
+    <Box sx={{ mb: 2 }}>
+      <Typography component="label" htmlFor={id} sx={{ display: 'block', fontWeight: 600, fontSize: 14, color: C.body, mb: '6px' }}>
+        {label}
+      </Typography>
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          height: 54,
+          borderRadius: '14px',
+          border: `1.5px solid ${error ? C.red : focus ? C.brand : C.line}`,
+          backgroundColor: C.white,
+          px: 2,
+        }}
+      >
+        <Box
+          component="input"
+          id={id}
+          type={secure ? (hidden ? 'password' : 'text') : type}
+          value={value}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
+          onFocus={() => setFocus(true)}
+          onBlur={() => setFocus(false)}
+          autoComplete={autoComplete}
+          inputMode={inputMode}
+          autoCapitalize={type === 'email' || secure ? 'none' : undefined}
+          spellCheck={false}
+          aria-invalid={!!error}
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            border: 0,
+            outline: 0,
+            background: 'transparent',
+            fontFamily: 'var(--font-inter)',
+            fontWeight: 500,
+            fontSize: 17,
+            color: C.ink,
+            height: '100%',
+          }}
+        />
+        {secure && (
+          <IconButton
+            onClick={() => setHidden((h) => !h)}
+            aria-label={hidden ? 'Show password' : 'Hide password'}
+            size="small"
+            sx={{ color: C.muted, mr: -1 }}
+          >
+            {hidden ? <IconEye size={22} /> : <IconEyeOff size={22} />}
+          </IconButton>
+        )}
+      </Box>
+      {!!error && <Typography sx={{ fontSize: 13, color: C.red, mt: '6px' }}>{error}</Typography>}
+    </Box>
+  );
+}
+
+function Check({ on, onToggle, error, children }: { on: boolean; onToggle: () => void; error?: boolean; children: React.ReactNode }) {
+  return (
+    <Box sx={{ display: 'flex', gap: '12px', alignItems: 'flex-start', mb: '14px' }}>
+      <ButtonBase
+        role="checkbox"
+        aria-checked={on}
+        onClick={onToggle}
+        sx={{
+          flex: '0 0 auto',
+          width: 24,
+          height: 24,
+          mt: '1px',
+          borderRadius: '7px',
+          border: `2px solid ${on ? C.brand : error ? C.red : '#D1D5DB'}`,
+          backgroundColor: on ? C.brand : C.white,
+        }}
+      >
+        {on && <IconCheck size={16} stroke={3} color={C.onBrand} />}
+      </ButtonBase>
+      <Box sx={{ flex: 1, cursor: 'pointer' }} onClick={onToggle}>
+        {children}
+      </Box>
+    </Box>
+  );
+}
+
+export default function SignupDialog({ open, onClose, onSwitchToLogin }: SignupDialogProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const { authenticatedFetch } = useApiClient();
   const { login } = useAuth();
 
-  // Step 1 fields
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [acceptPrivacyPolicy, setAcceptPrivacyPolicy] = useState(false);
-  const [acceptNotifications, setAcceptNotifications] = useState(false);
+  const [password, setPassword] = useState('');
+  const [privacy, setPrivacy] = useState(false);
+  const [notify, setNotify] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
 
-  // Focus states
-  const [firstNameFocused, setFirstNameFocused] = useState(false);
-  const [lastNameFocused, setLastNameFocused] = useState(false);
-  const [emailFocused, setEmailFocused] = useState(false);
-  const [passwordFocused, setPasswordFocused] = useState(false);
-  const [phoneFocused, setPhoneFocused] = useState(false);
-
-  // Validation errors
-  const [errors, setErrors] = useState<{ [key: string]: string }>({});
-
-  // Loading state
-  const [isLoading, setIsLoading] = useState(false);
-
-  const validateEmail = (email: string): boolean => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
+  // the same checks and messages as the app
+  const validate = (): boolean => {
+    const e: Record<string, string> = {};
+    if (!firstName.trim()) e.firstName = 'First name is required';
+    if (!lastName.trim()) e.lastName = 'Last name is required';
+    if (!email.trim()) e.email = 'Email is required';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) e.email = 'Enter a valid email';
+    if (!password) e.password = 'Password is required';
+    else if (password.length < 8) e.password = 'At least 8 characters';
+    else if (passwordProblem(password)) e.password = 'Password is too long';
+    if (phone.trim() && phone.replace(/\D/g, '').length !== 10) e.phone = 'Enter a 10 digit phone number';
+    if (!privacy) e.privacy = 'Please accept the Privacy Policy';
+    setErrors(e);
+    return Object.keys(e).length === 0;
   };
 
-  const validateStep1 = (): boolean => {
-    const newErrors: { [key: string]: string } = {};
-
-    if (!firstName.trim()) {
-      newErrors.firstName = 'First name is required';
-    }
-
-    if (!lastName.trim()) {
-      newErrors.lastName = 'Last name is required';
-    }
-
-    if (!email.trim()) {
-      newErrors.email = 'Email is required';
-    } else if (!validateEmail(email)) {
-      newErrors.email = 'Please enter a valid email address';
-    }
-
-    if (!password) {
-      newErrors.password = 'Password is required';
-    } else if (!validatePassword(password)) {
-      newErrors.password = passwordProblem(password) ?? 'Invalid password';
-    }
-
-    if (!acceptPrivacyPolicy) {
-      newErrors.privacyPolicy = 'You must accept the Privacy Policy to continue';
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleStep1Submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validateStep1()) {
-      return;
-    }
-
-    setIsLoading(true);
-    setErrors({});
-
+  const submit = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (busy || !validate()) return;
+    setBusy(true);
     try {
       const response = await fetch('/api/auth/signup', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fullName: `${firstName} ${lastName}`.trim(),
-          email,
+          email: email.trim(),
           password,
-          phone,
-          acceptPrivacyPolicy,
-          acceptNotifications,
+          phone: phone.replace(/\D/g, ''),
+          acceptPrivacyPolicy: privacy,
+          acceptNotifications: notify,
         }),
       });
-
       const data = await response.json();
-
       if (!response.ok) {
         setErrors({ general: data.error || 'Signup failed' });
         return;
       }
-
-      // Auto-login user after successful signup
       const { user, token, refreshToken } = data.data;
       login(user, token, refreshToken);
       trackAuth('sign_up', 'password');
-
-      // Store tokens in localStorage for backward compatibility
+      // kept for older code that reads them directly
       localStorage.setItem('accessToken', token);
       localStorage.setItem('refreshToken', refreshToken);
       localStorage.setItem('user', JSON.stringify(user));
-
-      // Log successful signup
-      console.log('Signup completed successfully, user logged in');
-
-      // Close dialog immediately
       onClose();
-    } catch (error) {
-      console.error('Signup error:', error);
+    } catch {
       setErrors({ general: 'Network error. Please try again.' });
     } finally {
-      setIsLoading(false);
+      setBusy(false);
     }
   };
 
-  const handleClose = () => {
-    // Reset form
+  const reset = () => {
     setFirstName('');
     setLastName('');
     setEmail('');
-    setPassword('');
     setPhone('');
-    setAcceptPrivacyPolicy(false);
-    setAcceptNotifications(false);
+    setPassword('');
+    setPrivacy(false);
+    setNotify(false);
     setErrors({});
+  };
+
+  const handleClose = () => {
+    reset();
     onClose();
   };
 
@@ -180,678 +232,85 @@ export default function SignupDialog({
     onSwitchToLogin?.();
   };
 
+  const clear = (key: string) => setErrors((e) => (e[key] ? { ...e, [key]: '' } : e));
+  const linkSx = { fontWeight: 600, color: C.brandDark, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } };
+
   return (
     <Dialog
       open={open}
       onClose={handleClose}
       fullScreen={isMobile}
       maxWidth="sm"
-      PaperProps={{
-        sx: {
-          borderRadius: isMobile ? 0 : '16px',
-          width: '100%',
-          maxWidth: '480px',
-          m: isMobile ? 0 : 2,
-        },
-      }}
+      PaperProps={{ sx: { borderRadius: isMobile ? 0 : '20px', width: '100%', maxWidth: '480px', m: isMobile ? 0 : 2, backgroundColor: C.bg } }}
     >
-      {/* Header */}
-      <Box
-        sx={{
-          px: isMobile ? 3 : 4,
-          pt: isMobile ? 8 : 6,
-          pb: 2,
-          borderBottom: '1px solid #F0F0F0',
-          textAlign: 'center',
-        }}
-      >
-        <IconButton
-          onClick={handleClose}
-          sx={{
-            position: 'absolute',
-            right: 16,
-            top: 16,
-            zIndex: 1,
-            color: '#666',
-            '&:hover': {
-              backgroundColor: 'rgba(0, 0, 0, 0.04)',
-            },
-          }}
-        >
-          <IconX size={24} />
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', p: '12px' }}>
+        <IconButton onClick={handleClose} aria-label="Close" sx={{ width: 36, height: 36, backgroundColor: C.surface, color: C.ink, '&:hover': { backgroundColor: C.line } }}>
+          <IconX size={20} />
         </IconButton>
-
-        <Box sx={{ mb: 2, display: 'flex', justifyContent: 'center' }}>
-          <Image
-            src="/images/logo.png"
-            alt="NikFoods Logo"
-            width={180}
-            height={60}
-            style={{
-              width: 'auto',
-              height: isMobile ? '50px' : '60px',
-              maxWidth: isMobile ? '160px' : '180px',
-            }}
-          />
-        </Box>
-
-        <Typography
-          variant="h4"
-          sx={{
-            fontSize: { xs: 14, sm: 16 },
-            fontWeight: 800,
-            color: '#1A1106',
-            letterSpacing: '-0.5px',
-            mb: 1,
-          }}
-        >
-          Create Account
-        </Typography>
-        <Typography
-          sx={{
-            fontSize: 15,
-            color: '#666',
-            fontWeight: 400,
-          }}
-        >
-          Sign up to get started with your account
-        </Typography>
       </Box>
 
-      <DialogContent
-        sx={{
-          p: isMobile ? 3 : 4,
-        }}
-      >
-        <Box
-          component="form"
-          onSubmit={handleStep1Submit}
+      <Box component="form" onSubmit={submit} noValidate sx={{ px: 3, pb: 1, overflowY: 'auto' }}>
+        <Image src="/images/logo.png" alt="NikFoods" width={150} height={42} style={{ width: 150, height: 42, objectFit: 'contain', objectPosition: 'left', marginBottom: 24 }} />
+        <Typography component="h2" sx={{ fontFamily: 'var(--font-display), Georgia, serif', fontWeight: 700, fontSize: 34, lineHeight: 1.15, color: C.ink, mb: 3 }}>
+          Create your account
+        </Typography>
+
+        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <Field label="First name" value={firstName} onChange={(v) => { setFirstName(v); clear('firstName'); }} error={errors.firstName} autoComplete="given-name" />
+          <Field label="Last name" value={lastName} onChange={(v) => { setLastName(v); clear('lastName'); }} error={errors.lastName} autoComplete="family-name" />
+        </Box>
+        <Field label="Email" type="email" value={email} onChange={(v) => { setEmail(v); clear('email'); }} error={errors.email} autoComplete="email" inputMode="email" />
+        <Field label="Phone (optional)" type="tel" value={phone} onChange={(v) => { setPhone(v); clear('phone'); }} error={errors.phone} autoComplete="tel" inputMode="tel" />
+        <Field label="Password" secure value={password} onChange={(v) => { setPassword(v); clear('password'); }} error={errors.password} autoComplete="new-password" />
+
+        <Check on={privacy} onToggle={() => { setPrivacy((v) => !v); clear('privacy'); }} error={!!errors.privacy}>
+          <Typography sx={{ fontSize: 14, color: C.body }}>
+            I accept the{' '}
+            <Box component="a" href="/privacy" target="_blank" rel="noopener" onClick={(e: React.MouseEvent) => e.stopPropagation()} sx={linkSx}>Privacy Policy</Box>
+            {' '}and{' '}
+            <Box component="a" href="/terms" target="_blank" rel="noopener" onClick={(e: React.MouseEvent) => e.stopPropagation()} sx={linkSx}>Terms</Box>
+          </Typography>
+          {!!errors.privacy && <Typography sx={{ fontSize: 13, color: C.red, mt: '4px' }}>{errors.privacy}</Typography>}
+        </Check>
+        <Check on={notify} onToggle={() => setNotify((v) => !v)}>
+          <Typography sx={{ fontSize: 14, color: C.body }}>Send me menu and order updates</Typography>
+        </Check>
+
+        {!!errors.general && (
+          <Box sx={{ p: '12px', borderRadius: '12px', backgroundColor: C.redBg, mb: 2 }}>
+            <Typography sx={{ fontSize: 14, color: C.red }}>{errors.general}</Typography>
+          </Box>
+        )}
+
+        <ButtonBase
+          type="submit"
+          disabled={busy}
           sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 2.5,
+            width: '100%',
+            minHeight: 56,
+            borderRadius: 999,
+            backgroundColor: C.ink,
+            color: C.ivory,
+            fontFamily: 'var(--font-inter)',
+            fontWeight: 600,
+            fontSize: 16,
+            letterSpacing: 0.2,
+            gap: 1,
+            boxShadow: '0 6px 14px rgba(59,42,20,0.07)',
+            '&:hover': { opacity: 0.92 },
           }}
         >
-            {/* First Name and Last Name Inputs */}
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
-                gap: 2,
-              }}
-            >
-              {/* First Name Input */}
-              <TextField
-                fullWidth
-                type="text"
-                placeholder="First Name"
-                value={firstName}
-                onChange={(e) => {
-                  setFirstName(e.target.value);
-                  if (errors.firstName) {
-                    setErrors({ ...errors, firstName: '' });
-                  }
-                }}
-                onFocus={() => setFirstNameFocused(true)}
-                onBlur={() => setFirstNameFocused(false)}
-                error={!!errors.firstName}
-                helperText={errors.firstName}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <IconUser
-                        size={20}
-                        color={firstNameFocused ? '#B8893B' : '#666'}
-                      />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    height: 56,
-                    borderRadius: '12px',
-                    backgroundColor: firstNameFocused ? '#FBF4E6' : '#FAFAFA',
-                    transition: 'all 0.2s ease',
-                    '& fieldset': {
-                      borderWidth: 2,
-                      borderColor: errors.firstName ? '#f44336' : '#E8E8E8',
-                    },
-                    '&:hover fieldset': {
-                      borderColor: errors.firstName
-                        ? '#f44336'
-                        : firstNameFocused
-                        ? '#B8893B'
-                        : '#D0D0D0',
-                    },
-                    '&.Mui-focused': {
-                      backgroundColor: '#FBF4E6',
-                      boxShadow: '0 0 0 4px rgba(184, 137, 59, 0.1)',
-                    },
-                    '&.Mui-focused fieldset': {
-                      borderColor: errors.firstName ? '#f44336' : '#B8893B',
-                    },
-                  },
-                  '& input': {
-                    fontSize: 15,
-                    '&::placeholder': {
-                      color: '#999',
-                      opacity: 1,
-                    },
-                  },
-                }}
-              />
+          {busy && <CircularProgress size={18} sx={{ color: C.ivory }} />}
+          Create account
+        </ButtonBase>
 
-              {/* Last Name Input */}
-              <TextField
-                fullWidth
-                type="text"
-                placeholder="Last Name"
-                value={lastName}
-                onChange={(e) => {
-                  setLastName(e.target.value);
-                  if (errors.lastName) {
-                    setErrors({ ...errors, lastName: '' });
-                  }
-                }}
-                onFocus={() => setLastNameFocused(true)}
-                onBlur={() => setLastNameFocused(false)}
-                error={!!errors.lastName}
-                helperText={errors.lastName}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <IconUser
-                        size={20}
-                        color={lastNameFocused ? '#B8893B' : '#666'}
-                      />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    height: 56,
-                    borderRadius: '12px',
-                    backgroundColor: lastNameFocused ? '#FBF4E6' : '#FAFAFA',
-                    transition: 'all 0.2s ease',
-                    '& fieldset': {
-                      borderWidth: 2,
-                      borderColor: errors.lastName ? '#f44336' : '#E8E8E8',
-                    },
-                    '&:hover fieldset': {
-                      borderColor: errors.lastName
-                        ? '#f44336'
-                        : lastNameFocused
-                        ? '#B8893B'
-                        : '#D0D0D0',
-                    },
-                    '&.Mui-focused': {
-                      backgroundColor: '#FBF4E6',
-                      boxShadow: '0 0 0 4px rgba(184, 137, 59, 0.1)',
-                    },
-                    '&.Mui-focused fieldset': {
-                      borderColor: errors.lastName ? '#f44336' : '#B8893B',
-                    },
-                  },
-                  '& input': {
-                    fontSize: 15,
-                    '&::placeholder': {
-                      color: '#999',
-                      opacity: 1,
-                    },
-                  },
-                }}
-              />
-            </Box>
-
-            {/* Email Input */}
-            <TextField
-              fullWidth
-              type="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (errors.email) {
-                  setErrors({ ...errors, email: '' });
-                }
-              }}
-              onFocus={() => setEmailFocused(true)}
-              onBlur={() => setEmailFocused(false)}
-              error={!!errors.email}
-              helperText={errors.email}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <IconMail
-                      size={20}
-                      color={emailFocused ? '#B8893B' : '#666'}
-                    />
-                  </InputAdornment>
-                ),
-              }}
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  height: 56,
-                  borderRadius: '12px',
-                  backgroundColor: emailFocused ? '#FBF4E6' : '#FAFAFA',
-                  transition: 'all 0.2s ease',
-                  '& fieldset': {
-                    borderWidth: 2,
-                    borderColor: errors.email ? '#f44336' : '#E8E8E8',
-                  },
-                  '&:hover fieldset': {
-                    borderColor: errors.email
-                      ? '#f44336'
-                      : emailFocused
-                      ? '#B8893B'
-                      : '#D0D0D0',
-                  },
-                  '&.Mui-focused': {
-                    backgroundColor: '#FBF4E6',
-                    boxShadow: '0 0 0 4px rgba(184, 137, 59, 0.1)',
-                  },
-                  '&.Mui-focused fieldset': {
-                    borderColor: errors.email ? '#f44336' : '#B8893B',
-                  },
-                },
-                '& input': {
-                  fontSize: 15,
-                  '&::placeholder': {
-                    color: '#999',
-                    opacity: 1,
-                  },
-                },
-              }}
-            />
-
-            {/* Password Input */}
-            <TextField
-              fullWidth
-              // a new input each time the eye is pressed: Safari keeps a password it filled in itself (yellow field) masked when only the type changes
-              key={showPassword ? 'showPassword-visible' : 'showPassword-hidden'}
-              type={showPassword ? 'text' : 'password'}
-              placeholder="Create a password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                if (errors.password) {
-                  setErrors({ ...errors, password: '' });
-                }
-              }}
-              onFocus={() => setPasswordFocused(true)}
-              onBlur={() => setPasswordFocused(false)}
-              error={!!errors.password}
-              helperText={errors.password}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <IconLock
-                      size={20}
-                      color={passwordFocused ? '#B8893B' : '#666'}
-                    />
-                  </InputAdornment>
-                ),
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton
-                      onClick={() => setShowPassword(!showPassword)}
-                      edge="end"
-                      sx={{ color: '#666' }}
-                    >
-                      {showPassword ? (
-                        <IconEyeOff size={20} />
-                      ) : (
-                        <IconEye size={20} />
-                      )}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              }}
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  height: 56,
-                  borderRadius: '12px',
-                  backgroundColor: passwordFocused ? '#FBF4E6' : '#FAFAFA',
-                  transition: 'all 0.2s ease',
-                  '& fieldset': {
-                    borderWidth: 2,
-                    borderColor: errors.password ? '#f44336' : '#E8E8E8',
-                  },
-                  '&:hover fieldset': {
-                    borderColor: errors.password
-                      ? '#f44336'
-                      : passwordFocused
-                      ? '#B8893B'
-                      : '#D0D0D0',
-                  },
-                  '&.Mui-focused': {
-                    backgroundColor: '#FBF4E6',
-                    boxShadow: '0 0 0 4px rgba(184, 137, 59, 0.1)',
-                  },
-                  '&.Mui-focused fieldset': {
-                    borderColor: errors.password ? '#f44336' : '#B8893B',
-                  },
-                },
-                '& input': {
-                  fontSize: 15,
-                  '&::placeholder': {
-                    color: '#999',
-                    opacity: 1,
-                  },
-                },
-              }}
-            />
-
-            {/* Password Requirements */}
-            <PasswordRequirements password={password} />
-
-            {/* Phone Input (Optional) */}
-            <TextField
-              fullWidth
-              type="tel"
-              placeholder="Phone Number (optional)"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              onFocus={() => setPhoneFocused(true)}
-              onBlur={() => setPhoneFocused(false)}
-              inputProps={{ maxLength: 16 }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <IconPhone
-                      size={20}
-                      color={phoneFocused ? '#B8893B' : '#666'}
-                    />
-                  </InputAdornment>
-                ),
-              }}
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  height: 56,
-                  borderRadius: '12px',
-                  backgroundColor: phoneFocused ? '#FBF4E6' : '#FAFAFA',
-                  transition: 'all 0.2s ease',
-                  '& fieldset': {
-                    borderWidth: 2,
-                    borderColor: '#E8E8E8',
-                  },
-                  '&:hover fieldset': {
-                    borderColor: phoneFocused ? '#B8893B' : '#D0D0D0',
-                  },
-                  '&.Mui-focused': {
-                    backgroundColor: '#FBF4E6',
-                    boxShadow: '0 0 0 4px rgba(184, 137, 59, 0.1)',
-                  },
-                  '&.Mui-focused fieldset': {
-                    borderColor: '#B8893B',
-                  },
-                },
-                '& input': {
-                  fontSize: 15,
-                  '&::placeholder': {
-                    color: '#999',
-                    opacity: 1,
-                  },
-                },
-              }}
-            />
-
-            {/* Privacy Policy Checkbox (Required) */}
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={acceptPrivacyPolicy}
-                  onChange={(e) => {
-                    setAcceptPrivacyPolicy(e.target.checked);
-                    if (errors.privacyPolicy) {
-                      setErrors({ ...errors, privacyPolicy: '' });
-                    }
-                  }}
-                  sx={{
-                    color: errors.privacyPolicy ? '#f44336' : '#666',
-                    '&.Mui-checked': {
-                      color: '#8A6420',
-                    },
-                    '&.MuiCheckbox-root': {
-                      transition: 'all 0.2s ease',
-                    },
-                  }}
-                />
-              }
-              label={
-                <Typography
-                  sx={{
-                    fontSize: 14,
-                    color: '#333',
-                    fontWeight: 500,
-                  }}
-                >
-                  I accept the{' '}
-                  <Link
-                    href="/privacy"
-                    underline="none"
-                    sx={{
-                      color: '#8A6420',
-                      fontWeight: 600,
-                      '&:hover': {
-                        color: '#FF6B35',
-                      },
-                    }}
-                  >
-                    Privacy Policy
-                  </Link>{' '}
-                  and{' '}
-                  <Link
-                    href="/terms"
-                    underline="none"
-                    sx={{
-                      color: '#8A6420',
-                      fontWeight: 600,
-                      '&:hover': {
-                        color: '#FF6B35',
-                      },
-                    }}
-                  >
-                    Terms of Service
-                  </Link>
-                </Typography>
-              }
-              sx={{
-                alignItems: 'center',
-                margin: 0,
-                ml: -1,
-              }}
-            />
-            {errors.privacyPolicy && (
-              <Typography
-                sx={{
-                  fontSize: 12,
-                  color: '#f44336',
-                  mt: -1.5,
-                  mb: 1,
-                  ml: 3.5,
-                }}
-              >
-                {errors.privacyPolicy}
-              </Typography>
-            )}
-
-            {/* Notifications Consent Checkbox (Optional) */}
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={acceptNotifications}
-                  onChange={(e) => setAcceptNotifications(e.target.checked)}
-                  sx={{
-                    color: '#666',
-                    '&.Mui-checked': {
-                      color: '#8A6420',
-                    },
-                    '&.MuiCheckbox-root': {
-                      transition: 'all 0.2s ease',
-                    },
-                  }}
-                />
-              }
-              label={
-                <Typography
-                  sx={{
-                    fontSize: 14,
-                    color: '#333',
-                    fontWeight: 400,
-                  }}
-                >
-                  I consent to receive ordering notifications via email and phone
-                  <Typography
-                    component="span"
-                    sx={{
-                      fontSize: 12,
-                      color: '#999',
-                      fontWeight: 400,
-                      display: 'block',
-                    }}
-                  >
-                    (optional)
-                  </Typography>
-                </Typography>
-              }
-              sx={{
-                alignItems: 'flex-start',
-                margin: 0,
-                ml: -1,
-              }}
-            />
-
-            {/* General Error Message */}
-            {errors.general && (
-              <Box
-                sx={{
-                  p: 2,
-                  backgroundColor: 'rgba(244, 67, 54, 0.1)',
-                  borderRadius: '12px',
-                  border: '1px solid rgba(244, 67, 54, 0.3)',
-                }}
-              >
-                <Typography
-                  sx={{
-                    fontSize: 14,
-                    color: '#f44336',
-                    textAlign: 'center',
-                  }}
-                >
-                  {errors.general}
-                </Typography>
-              </Box>
-            )}
-
-            {/* Sign Up Button */}
-            <Button
-              type="submit"
-              fullWidth
-              variant="contained"
-              disabled={isLoading}
-              sx={{
-                height: 56,
-                borderRadius: '12px',
-                fontSize: 16,
-                fontWeight: 700,
-                textTransform: 'none',
-                background: 'linear-gradient(135deg, #B8893B 0%, #FF6B35 100%)',
-                boxShadow: '0 6px 24px rgba(184, 137, 59, 0.4)',
-                transition: 'all 0.3s ease',
-                '&:hover': {
-                  transform: 'translateY(-2px)',
-                  boxShadow: '0 8px 32px rgba(184, 137, 59, 0.5)',
-                  background:
-                    'linear-gradient(135deg, #B8893B 0%, #FF6B35 100%)',
-                },
-                '&:active': {
-                  transform: 'scale(0.98)',
-                },
-                '&:disabled': {
-                  background: 'linear-gradient(135deg, #ccc 0%, #999 100%)',
-                  boxShadow: 'none',
-                },
-              }}
-            >
-              {isLoading ? 'Creating Account...' : 'Sign Up'}
-            </Button>
-
-            {/* Sign In Link */}
-            <Box sx={{ textAlign: 'center', mt: 1 }}>
-              <Typography
-                sx={{
-                  fontSize: 14,
-                  color: '#666',
-                }}
-              >
-                Already have an account?{' '}
-                <Link
-                  component="button"
-                  type="button"
-                  onClick={handleSwitchToLogin}
-                  underline="none"
-                  sx={{
-                    color: '#8A6420',
-                    fontWeight: 700,
-                    '&:hover': {
-                      color: '#FF6B35',
-                    },
-                  }}
-                >
-                  Sign in
-                </Link>
-              </Typography>
-            </Box>
-
-            {/* Terms and Policy Links */}
-            <Box
-              sx={{
-                textAlign: 'center',
-                mt: 2,
-                pt: 2,
-                borderTop: '1px solid #F0F0F0',
-              }}
-            >
-              <Typography
-                sx={{
-                  fontSize: 12,
-                  color: '#999',
-                  lineHeight: 1.6,
-                }}
-              >
-                By continuing, you agree to our{' '}
-                <Link
-                  href="/terms"
-                  underline="none"
-                  sx={{
-                    color: '#666',
-                    fontWeight: 600,
-                    '&:hover': {
-                      color: '#8A6420',
-                    },
-                  }}
-                >
-                  Terms of Service
-                </Link>{' '}
-                and{' '}
-                <Link
-                  href="/privacy"
-                  underline="none"
-                  sx={{
-                    color: '#666',
-                    fontWeight: 600,
-                    '&:hover': {
-                      color: '#8A6420',
-                    },
-                  }}
-                >
-                  Privacy Policy
-                </Link>
-              </Typography>
-            </Box>
-          </Box>
-      </DialogContent>
+        <Box sx={{ display: 'flex', justifyContent: 'center', gap: '6px', py: '18px' }}>
+          <Typography sx={{ fontSize: 15, color: C.muted }}>Have an account?</Typography>
+          <ButtonBase onClick={handleSwitchToLogin} sx={{ fontSize: 15, fontWeight: 700, color: C.brandDark, fontFamily: 'var(--font-inter)' }}>
+            Log in
+          </ButtonBase>
+        </Box>
+      </Box>
     </Dialog>
   );
 }
