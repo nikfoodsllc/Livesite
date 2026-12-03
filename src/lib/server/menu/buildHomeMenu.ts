@@ -274,6 +274,8 @@ export async function buildHomeMenu(): Promise<HomeMenuPayload> {
         // marked in the admin (Food Items > Chef's Pick); the mobile app shows these in its Chef's Pick row, the website does not use it
         // the app's Chef's Pick row has no Out of stock look, so a sold-out item leaves that row (it stays greyed in the menu)
         chefsPick: foodItem.chefsPick === true && !soldOut.has(foodItemIdStr),
+        // marked in the admin (Food Items > Upsell): offered on the "Room for one more?" screen at checkout (website and app); never when sold out
+        upsell: foodItem.upsell === true && !soldOut.has(foodItemIdStr),
         allowInstructions: foodItem.allowInstructions === true,
         url: foodItem.url || foodItem.imageUrl || '',
         ...publicImageFields(foodItem),

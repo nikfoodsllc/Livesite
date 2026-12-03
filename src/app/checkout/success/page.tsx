@@ -8,6 +8,7 @@ import OrderConfirmation from '@/components/checkout/OrderConfirmation';
 import { Order } from '@/types/order';
 import { useApiClient } from '@/hooks/useApiClient';
 import { trackPurchase } from '@/lib/analytics';
+import { UPSELL_SEEN_KEY } from '@/lib/upsell';
 
 function SuccessPageContent() {
   const router = useRouter();
@@ -18,6 +19,15 @@ function SuccessPageContent() {
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>('');
+
+  // the next order offers the checkout suggestions again
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(UPSELL_SEEN_KEY);
+    } catch {
+      // storage blocked: nothing to clear
+    }
+  }, []);
 
   useEffect(() => {
     // Use setTimeout to avoid synchronous setState in useEffect

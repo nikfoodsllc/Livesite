@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import { useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
+import UpsellSheet from '@/components/checkout/UpsellSheet';
 import { Elements } from '@stripe/react-stripe-js';
 import type { StripeElementsOptions } from '@stripe/stripe-js';
 import { IconShoppingCart, IconLock } from '@tabler/icons-react';
@@ -514,6 +515,17 @@ function CheckoutFormContent({
 }
 
 export default function CheckoutPage() {
+  // "Room for one more?" (upsell items not in the cart, once per visit) sits outside the page's loading / empty views, which
+  // replace the page while the cart reloads (adding an item reloads it)
+  return (
+    <>
+      <UpsellSheet />
+      <CheckoutPageContent />
+    </>
+  );
+}
+
+function CheckoutPageContent() {
   const router = useRouter();
   const { cart, isLoading: cartLoading, refreshCart, updateAddress, zipcodeConfig, selectedAddressId } = useCart();
   const { user, isLoading: authLoading, refreshUser } = useAuth();
