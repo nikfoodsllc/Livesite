@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Alert, Box, ButtonBase, CircularProgress, Container, TextField, Typography } from '@mui/material';
 import { IconCheck, IconCircleCheck } from '@tabler/icons-react';
 import CalendarField from './CalendarField';
+import AddressField from './AddressField';
 import { LIMITS, contactRulesOf, isEmail, pickHint, cleanPhone, type CateringForm, type CateringQuestion } from '@/lib/catering';
 
 const INK = '#1F1712';
@@ -263,6 +264,11 @@ export default function CateringClient({ form, today }: { form: CateringForm; to
                   <>
                     <Label htmlFor={fieldId} text={q.label} required={q.required} help={q.help} />
                     <CalendarField id={fieldId} label={q.label} value={typeof v === 'string' ? v : ''} min={today} required={q.required} error={err} onChange={(day) => setAnswer(q.id, day)} />
+                  </>
+                ) : q.type === 'address' ? (
+                  <>
+                    <Label htmlFor={fieldId} text={q.label} required={q.required} help={q.help} />
+                    <AddressField id={fieldId} value={typeof v === 'string' ? v : ''} error={Boolean(err)} onChange={(text) => setAnswer(q.id, text)} />
                   </>
                 ) : (
                   <>
