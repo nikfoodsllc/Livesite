@@ -1600,8 +1600,6 @@ export default function HomeClient({ initialMenu = null }: { initialMenu?: HomeM
         {/* Banners the admin set up (the original hero when there are none) */}
         <HomeBanners onOpenCategory={(id) => setSelectedCategory(id)} />
 
-        {/* Menu Subscription Section */}
-
         {/* Menu search */}
         <Container maxWidth="lg" sx={{ mb: { xs: 1, md: 1.5 } }}>
           <Box

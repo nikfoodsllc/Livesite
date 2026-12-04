@@ -100,9 +100,16 @@ export default function HeroBanner() {
     };
   }, []);
 
-  const scrollToMenu = () => {
+  // brings the search box up to just under the fixed header, so the welcome image is scrolled fully out of view
+  const scrollToMenu = (event: React.MouseEvent<HTMLElement>) => {
     const el = document.getElementById('menu-search');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (!el) return;
+    const header = (document.querySelector('header') as HTMLElement | null)?.getBoundingClientRect().height ?? 0;
+    // the end of this welcome section: scroll at least that far, so not even its bottom edge stays visible
+    const heroEnd = (event.currentTarget.closest('section') ?? event.currentTarget.parentElement)?.getBoundingClientRect().bottom ?? 0;
+    const top = Math.max(el.getBoundingClientRect().top - 16, heroEnd) + window.scrollY - header;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
   };
 
   const rise = (delay: number) => ({
