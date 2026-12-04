@@ -9,9 +9,9 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Catering',
-  description: 'Indian catering for your event in the Seattle area. Pick what you would love to serve and get a custom quote from NikFoods.',
+  description: 'Indian catering for your event in the Seattle area. Pick what you would love to serve and NikFoods will be in touch.',
   alternates: { canonical: '/catering' },
-  openGraph: { title: 'NikFoods Catering', description: 'Pick what you would love to serve your guests and get a custom quote.', url: `${SITE_URL}/catering`, type: 'website' },
+  openGraph: { title: 'NikFoods Catering', description: 'Pick what you would love to serve your guests.', url: `${SITE_URL}/catering`, type: 'website' },
 };
 
 export default async function CateringPage() {
