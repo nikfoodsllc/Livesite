@@ -38,6 +38,7 @@ const LOCAL_STORAGE_KEY = 'hasDismissedAddressPrompt';
 const EXCLUDED_ROUTES = [
   '/checkout',           // Checkout pages
   '/account/addresses',  // Address management page
+  '/catering',          // Catering request page (no menu ordering)
 ];
 
 // Helper function to check if current route should show the prompt

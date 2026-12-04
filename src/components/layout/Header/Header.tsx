@@ -54,6 +54,8 @@ export default function Header({
   // "Deliver to" sits next to the logo (on a phone too, now that Vegetarian / Eco / Allergens are one Preferences button); checkout and the pay
   // page choose the address themselves
   const showDeliverTo = !pathname.startsWith('/checkout') && !pathname.startsWith('/pay');
+  // the catering page is not menu ordering: only the logo (no delivery box, preferences, cart, login or menu)
+  const logoOnly = pathname.startsWith('/catering');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { isScrolled, scrollY, scrollDirection } = useScrollDetection(10);
   const { user } = useAuth();
@@ -150,11 +152,11 @@ export default function Header({
                 }}
               />
             </Box>
-            {showDeliverTo && <DeliverTo compact={isMobile} />}
+            {showDeliverTo && !logoOnly && <DeliverTo compact={isMobile} />}
             </Box>
 
             {/* Desktop Actions */}
-            {!isMobile && (
+            {!isMobile && !logoOnly && (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 {/* Veg Only Toggle */}
                 <Tooltip title="Show vegetarian dishes only" arrow enterTouchDelay={300} leaveTouchDelay={2500}>
@@ -336,7 +338,7 @@ export default function Header({
             )}
 
             {/* Mobile Actions */}
-            {isMobile && (
+            {isMobile && !logoOnly && (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 {/* Cart Icon */}
                 <IconButton
