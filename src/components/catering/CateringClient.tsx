@@ -180,7 +180,7 @@ export default function CateringClient({ form, today }: { form: CateringForm; to
         <Typography component="h1" sx={{ fontFamily: 'var(--font-display), Georgia, serif', fontWeight: 600, fontSize: { xs: 30, md: 38 }, color: INK, mb: 1 }}>
           Thank you{contact.name.trim() ? `, ${contact.name.trim().split(' ')[0]}` : ''}!
         </Typography>
-        <Typography sx={{ color: MUTED, fontSize: 16 }}>We&rsquo;ll get back to you with a quote soon.</Typography>
+        <Typography sx={{ color: MUTED, fontSize: 16 }}>We&rsquo;ll be in touch soon.</Typography>
         <Typography sx={{ color: MUTED, fontSize: 13.5, mt: 2 }}>Request {done.requestNo}</Typography>
       </Container>
     );
