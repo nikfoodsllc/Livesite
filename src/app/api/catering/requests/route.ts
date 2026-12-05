@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cleanCateringRequest } from '@/lib/catering';
+import { generateOrderId } from '@/lib/orderHelpers';
 import { insertCateringRequest, loadCateringForm, pacificToday, recordTeamEmail } from '@/lib/server/catering';
 import { adminCateringUrl, sendCateringRequestEmail } from '@/lib/cateringEmail';
 import { clientIp, consume } from '@/lib/server/authRateLimit';
@@ -16,7 +17,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body) return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 400 });
-    if (typeof body.website === 'string' && body.website.trim()) return NextResponse.json({ data: { requestNo: 'CAT-0000-0000' } });
+    if (typeof body.website === 'string' && body.website.trim()) return NextResponse.json({ data: { requestNo: generateOrderId() } });
 
     const form = await loadCateringForm();
     const checked = cleanCateringRequest(form, body, pacificToday());
