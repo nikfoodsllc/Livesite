@@ -38,6 +38,7 @@ export const INTERNAL_ORDER_FIELDS = [
   'noteChanges',
   'offlineFollowUp',
   'rebuiltFromOrderId',
+  'cateringRequestId',
   'addressChanges',
   'rescheduleEmail',
   'rescheduleEmailLock',

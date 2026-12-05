@@ -72,6 +72,8 @@ export interface OfflineOrderInput {
    * reports and goes to OptimoRoute now, not only after it is paid. Ignored for orders that are paid when they are made.
    */
   countBeforePayment?: boolean;
+  /** Made from a catering request (its id): kept off OptimoRoute and the kitchen, packing and delivery reports */
+  cateringRequestId?: string;
 }
 
 export type ServiceFailure = { ok: false; status: number; error: string; problems?: string[]; code?: string; closedItems?: unknown; duplicates?: PossibleDuplicate[] };
@@ -317,7 +319,8 @@ export async function createOfflineOrder(
   // editing: the order being replaced must still be waiting for payment, checked BEFORE anything new is made
   const old = await loadCancellableOrder(replaces);
   if (!old.ok) return old;
-  const created = await createNewOfflineOrder(input, context);
+  // a catering order stays a catering order when it is edited
+  const created = await createNewOfflineOrder(old.order.cateringRequestId && !input.cateringRequestId ? { ...input, cateringRequestId: old.order.cateringRequestId } : input, context);
   if (!created.ok) return created;
   // the new order exists; now close the old one (best effort: if the customer paid it meanwhile, say so)
   const closed = await cancelOfflineOrder(replaces);
@@ -408,6 +411,7 @@ async function createNewOfflineOrder(
     deliveryMessages: built.deliveryMessages,
     source: 'admin',
     createdByAdmin: context.adminId,
+    ...(typeof input.cateringRequestId === 'string' && /^[a-f0-9]{24}$/.test(input.cateringRequestId) ? { cateringRequestId: input.cateringRequestId } : {}),
     ...(input.waivePlatformFee ? { platformFeeWaived: true } : {}),
     ...(input.countBeforePayment === true && (payment.mode === 'link' || payment.mode === 'zelle') ? { countBeforePayment: true } : {}),
   };

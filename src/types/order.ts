@@ -193,6 +193,11 @@ export interface Order {
   offlineFollowUp?: { orderId: string; at: Date; by?: string };
   /** Set on an admin-entered order that was started from a failed or unpaid website order: that order's number (business only) */
   rebuiltFromOrderId?: string;
+  /**
+   * Set on an admin-entered order made from a catering request (Admin > Catering > Create offline order): the request's id (business only).
+   * Such an order never goes to OptimoRoute and is left out of the kitchen, packing and delivery reports.
+   */
+  cateringRequestId?: string;
   /** Set when an admin counted the order from the Orders table: who and when */
   countedByAdmin?: string;
   countedAt?: Date;

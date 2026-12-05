@@ -401,6 +401,8 @@ export async function reconcile(options: { now?: Date; budgetMs?: number } = {})
     status: { $ne: 'cancelled' },
     // an order marked Delivered by hand is finished: step 2 takes its stops off the route
     $nor: [{ status: 'delivered', deliveredBy: { $ne: 'optimoroute' } }],
+    // catering orders never go on the route
+    cateringRequestId: { $exists: false },
     $and: [{ $or: ROUTE_ORDER_PAYMENT_CLAUSES }, { $or: [{ 'items.deliveryDate': { $gte: today } }, { 'items.actualDeliveryDate': { $gte: today } }] }],
   } as never, { limit: 500 } as never);
   const orders = (read.success ? read.data ?? [] : []) as Order[];

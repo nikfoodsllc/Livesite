@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * POST { contact: {name, phone, email}, answers: { [questionId]: string | string[] }, website? }
- * A customer sends the catering form (public, no login). Saved, then the team is emailed.
+ * A customer sends the catering form (public, no login). Saved, then the team is emailed and the customer gets a copy of what they sent.
  * `website` is a hidden box only bots fill: such a request is answered as sent but not saved.
  * Limits: 5 requests an hour per address and 3 an hour per email.
  */
@@ -35,6 +35,13 @@ export async function POST(request: NextRequest) {
     const sent = await sendCateringRequestEmail({ requestNo: saved.requestNo, contact, eventDate, answers, adminUrl: adminCateringUrl(saved.requestNo) });
     if (!sent.success) console.error(`[catering] Team email for ${saved.requestNo} failed: ${sent.error}`);
     await recordTeamEmail(saved.requestNo, sent);
+    // the customer's own copy of what they picked (only when they gave an email)
+    if (contact.email) {
+      await new Promise((resolve) => setTimeout(resolve, 700)); // Resend allows about 2 sends a second
+      const copy = await sendCateringRequestEmail({ requestNo: saved.requestNo, contact, eventDate, answers }, 'customer');
+      if (!copy.success) console.error(`[catering] Customer email for ${saved.requestNo} failed: ${copy.error}`);
+      await recordTeamEmail(saved.requestNo, copy, 'customerEmail');
+    }
     return NextResponse.json({ data: { requestNo: saved.requestNo } }, { status: 201 });
   } catch (error) {
     console.error('[catering] POST /api/catering/requests failed', error instanceof Error ? error.message : error);
