@@ -63,7 +63,7 @@ export interface LineProblem {
 export const MAX_LINE_QUANTITY = 99;
 export const MAX_NOTE_CHARS = 300;
 /** The highest price an admin may type for one item */
-export const MAX_EDITED_PRICE = 1000;
+export const MAX_EDITED_PRICE = 10000;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 

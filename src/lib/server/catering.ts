@@ -1,5 +1,5 @@
-import { randomInt } from 'crypto';
 import { db } from '@/lib/server/db';
+import { generateOrderId } from '@/lib/orderHelpers';
 import { DEFAULT_CATERING_FORM, cleanCateringForm, type CateringAnswer, type CateringContact, type CateringForm, type CateringItem, type CateringStatus } from '@/lib/catering';
 
 /**
@@ -27,6 +27,7 @@ export interface CateringRequestDoc {
   /** the team's own notes */
   notes: string;
   teamEmail?: { sentAt?: Date; error?: string };
+  customerEmail?: { sentAt?: Date; error?: string };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -56,9 +57,9 @@ async function requests() {
   return col;
 }
 
-/** CAT-1234-5678 style: easy to read out on the phone */
+/** The normal order number (ORD-...), like every other order (older requests are renumbered by the admin list). */
 export function makeRequestNo(): string {
-  return `CAT-${randomInt(1000, 10000)}-${randomInt(1000, 10000)}`;
+  return generateOrderId();
 }
 
 /** Saves a new request with a unique number (tries again on the very rare clash). */
@@ -75,10 +76,10 @@ export async function insertCateringRequest(doc: Omit<CateringRequestDoc, 'reque
   }
 }
 
-export async function recordTeamEmail(requestNo: string, result: { success: boolean; error?: string }): Promise<void> {
+export async function recordTeamEmail(requestNo: string, result: { success: boolean; error?: string }, field: 'teamEmail' | 'customerEmail' = 'teamEmail'): Promise<void> {
   try {
     const col = await requests();
-    await col.updateOne({ requestNo } as never, { $set: { teamEmail: result.success ? { sentAt: new Date() } : { error: result.error ?? 'failed' } } } as never);
+    await col.updateOne({ requestNo } as never, { $set: { [field]: result.success ? { sentAt: new Date() } : { error: result.error ?? 'failed' } } } as never);
   } catch {
     /* only a record */
   }
