@@ -1,11 +1,12 @@
 import { db } from '@/lib/server/db';
 import { generateOrderId } from '@/lib/orderHelpers';
-import { DEFAULT_CATERING_FORM, cleanCateringForm, type CateringAnswer, type CateringContact, type CateringForm, type CateringItem, type CateringStatus } from '@/lib/catering';
+import { DEFAULT_CATERING_FORM, applyMenu, cleanCateringForm, type CateringMenuItem, type CateringAnswer, type CateringContact, type CateringForm, type CateringItem, type CateringStatus } from '@/lib/catering';
 
 /**
  * Catering storage (shared DB; the admin reads and edits the same collections):
  *   cateringForm      one document _id 'main': the form the team set up (DEFAULT_CATERING_FORM until saved)
  *   cateringRequests  one document per request (sent from the website, or added by the team)
+ *   cateringItems     the Catering Menu (Admin > Catering > Menu): the choices of the form's menu sections
  */
 /** Today in Pacific time as YYYY-MM-DD (event dates before it are refused). */
 export function pacificToday(now: Date = new Date()): string {
@@ -32,17 +33,38 @@ export interface CateringRequestDoc {
   updatedAt: Date;
 }
 
-/** The form customers see. A broken saved form falls back to the default (never an empty page). */
+async function loadSavedForm(): Promise<CateringForm> {
+  const col = await db.getCollectionForOperations<{ _id: string } & CateringForm>(FORM_COLLECTION);
+  const saved = await col.findOne({ _id: 'main' } as never);
+  if (!saved) return DEFAULT_CATERING_FORM;
+  const checked = cleanCateringForm(saved);
+  return checked.ok ? checked.form : DEFAULT_CATERING_FORM;
+}
+
+/**
+ * The form customers see: the saved form (or the default) with each menu section's choices taken from the Catering Menu.
+ * Never fails: a problem falls back to the default form (never an empty page). Prices are not read.
+ */
 export async function loadCateringForm(): Promise<CateringForm> {
+  let form = DEFAULT_CATERING_FORM;
   try {
-    const col = await db.getCollectionForOperations<{ _id: string } & CateringForm>(FORM_COLLECTION);
-    const saved = await col.findOne({ _id: 'main' } as never);
-    if (!saved) return DEFAULT_CATERING_FORM;
-    const checked = cleanCateringForm(saved);
-    return checked.ok ? checked.form : DEFAULT_CATERING_FORM;
+    form = await loadSavedForm();
+    const col = await db.getCollectionForOperations<Record<string, unknown>>('cateringItems');
+    const docs = await col.find({} as never, { projection: { name: 1, questionId: 1, mark: 1, available: 1, sequence: 1 } }).toArray();
+    const items: CateringMenuItem[] = docs.map((d) => ({
+      id: String(d._id),
+      name: String(d.name ?? ''),
+      questionId: String(d.questionId ?? ''),
+      mark: d.mark === 'veg' || d.mark === 'nonveg' ? d.mark : null,
+      unit: '',
+      price: null,
+      available: d.available !== false,
+      sequence: Number(d.sequence ?? 0),
+    }));
+    return applyMenu(form, items, docs.length > 0);
   } catch (error) {
-    console.error('[catering] Could not load the form, using the default', error instanceof Error ? error.message : error);
-    return DEFAULT_CATERING_FORM;
+    console.error('[catering] Could not load the form or menu, using what was loaded', error instanceof Error ? error.message : error);
+    return form;
   }
 }
 
