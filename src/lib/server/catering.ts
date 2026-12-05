@@ -1,5 +1,5 @@
-import { randomInt } from 'crypto';
 import { db } from '@/lib/server/db';
+import { generateOrderId } from '@/lib/orderHelpers';
 import { DEFAULT_CATERING_FORM, cleanCateringForm, type CateringAnswer, type CateringContact, type CateringForm, type CateringItem, type CateringStatus } from '@/lib/catering';
 
 /**
@@ -57,9 +57,9 @@ async function requests() {
   return col;
 }
 
-/** CAT-1234-5678 style: easy to read out on the phone */
+/** The normal order number (ORD-...), like every other order (older requests are renumbered by the admin list). */
 export function makeRequestNo(): string {
-  return `CAT-${randomInt(1000, 10000)}-${randomInt(1000, 10000)}`;
+  return generateOrderId();
 }
 
 /** Saves a new request with a unique number (tries again on the very rare clash). */
