@@ -1,13 +1,14 @@
 import { Resend } from 'resend';
 import { MailtrapClient } from 'mailtrap';
-import { getCateringRequestEmailSubject, getCateringRequestEmailTemplate, type CateringRequestEmailInfo } from '@/templates/cateringRequest';
+import { getCateringCustomerEmailSubject, getCateringRequestEmailSubject, getCateringRequestEmailTemplate, type CateringEmailAudience, type CateringRequestEmailInfo } from '@/templates/cateringRequest';
 import { EMAIL_LOGO_CID, EMAIL_LOGO_FILENAME, EMAIL_LOGO_PNG_BASE64 } from '@/lib/emailLogo';
 import { markTestSubject } from '@/lib/emailSubject';
 import { isTestSite } from '@/lib/siteUrl';
 
 /**
- * The team email about a new catering request. Its own small sender (like the stock emails), so customer emails in lib/email.ts
- * are not touched. Goes to CATERING_EMAIL (comma separated), or support@nikfoods.com when unset. The customer gets no email.
+ * The two catering emails, with their own small sender (like the stock emails), so the order emails in lib/email.ts are not touched:
+ *   team:     to CATERING_EMAIL (comma separated), or support@nikfoods.com when unset; Reply goes to the customer
+ *   customer: to the email they typed, a copy of what they sent; Reply goes to support@nikfoods.com
  */
 type SendResult = { success: boolean; error?: string };
 
@@ -24,12 +25,15 @@ export function adminCateringUrl(requestNo: string, env: Record<string, string |
   return `${base}/admin/catering?request=${encodeURIComponent(requestNo)}`;
 }
 
-/** Sends the team email. Never throws. */
-export async function sendCateringRequestEmail(info: CateringRequestEmailInfo): Promise<SendResult> {
+/** Sends the team email (or, with audience 'customer', the customer's copy). Never throws. */
+export async function sendCateringRequestEmail(info: CateringRequestEmailInfo, audience: CateringEmailAudience = 'team'): Promise<SendResult> {
   try {
-    const recipients = cateringRecipients();
-    const subject = markTestSubject(getCateringRequestEmailSubject(info));
-    const html = getCateringRequestEmailTemplate(info);
+    const forCustomer = audience === 'customer';
+    if (forCustomer && !info.contact.email) return { success: false, error: 'No email' };
+    const recipients = forCustomer ? [info.contact.email] : cateringRecipients();
+    const subject = markTestSubject(forCustomer ? getCateringCustomerEmailSubject() : getCateringRequestEmailSubject(info));
+    const html = getCateringRequestEmailTemplate(info, audience);
+    const replyTo = forCustomer ? CATERING_DEFAULT_TO : info.contact.email;
     const logo = Buffer.from(EMAIL_LOGO_PNG_BASE64, 'base64');
 
     if (process.env.EMAIL_PROVIDER === 'mailtrap') {
@@ -45,7 +49,7 @@ export async function sendCateringRequestEmail(info: CateringRequestEmailInfo): 
           to: [{ email: recipient }],
           subject,
           html,
-          category: 'Catering request',
+          category: forCustomer ? 'Catering request copy' : 'Catering request',
           attachments: [{ filename: EMAIL_LOGO_FILENAME, type: 'image/png', content: logo, disposition: 'inline', content_id: EMAIL_LOGO_CID }],
         });
       }
@@ -62,8 +66,8 @@ export async function sendCateringRequestEmail(info: CateringRequestEmailInfo): 
       const result = await resend.emails.send({
         from: process.env.RESEND_FROM_EMAIL || '"Nikfoods" <no-reply@nikfoods-email.synngular.com>',
         to: [recipient],
-        // the team can press Reply to answer the customer
-        ...(info.contact.email ? { replyTo: info.contact.email } : {}),
+        // team: Reply answers the customer; customer: Reply reaches the team
+        ...(replyTo ? { replyTo } : {}),
         subject,
         html,
         attachments: [{ filename: EMAIL_LOGO_FILENAME, contentType: 'image/png', content: logo, contentId: EMAIL_LOGO_CID }],
@@ -72,7 +76,7 @@ export async function sendCateringRequestEmail(info: CateringRequestEmailInfo): 
     }
     return { success: true };
   } catch (error) {
-    console.error('[catering] Could not send the team email', error instanceof Error ? error.message : error);
+    console.error(`[catering] Could not send the ${audience} email`, error instanceof Error ? error.message : error);
     return { success: false, error: error instanceof Error ? error.message : 'Email failed' };
   }
 }

@@ -28,9 +28,11 @@ export function dayOf(value: Date | string | undefined | null): string {
  * a full refund marks it refunded; an order whose items were all given back as store credit has nothing left to deliver).
  * An order an admin marked Delivered by hand (a pickup, say) is finished too, so it comes off the route; an order OptimoRoute
  * itself marked Delivered (deliveredBy 'optimoroute') keeps its completed stops as the record.
+ * A catering order (made from a catering request) is handled by the team itself and never goes on the route.
  */
-export function isRouteOrder(order: Pick<Order, 'status' | 'paymentStatus'> & Partial<Pick<Order, 'items' | 'creditsIssued' | 'countBeforePayment'>> & { deliveredBy?: string }): boolean {
+export function isRouteOrder(order: Pick<Order, 'status' | 'paymentStatus'> & Partial<Pick<Order, 'items' | 'creditsIssued' | 'countBeforePayment' | 'cateringRequestId'>> & { deliveredBy?: string }): boolean {
   if (order.status === 'cancelled') return false;
+  if (order.cateringRequestId) return false;
   if (isDeliveredByHand(order)) return false;
   // an admin can have an unpaid order counted from the start (Create Order: "count it before it is paid"); a failed or refunded payment never counts
   const countedEarly = order.countBeforePayment === true && order.paymentStatus !== 'failed' && order.paymentStatus !== 'refunded';

@@ -5,6 +5,7 @@ import { Alert, Box, ButtonBase, CircularProgress, Container, TextField, Typogra
 import { IconCheck, IconCircleCheck } from '@tabler/icons-react';
 import CalendarField from './CalendarField';
 import AddressField from './AddressField';
+import TimeField from './TimeField';
 import { LIMITS, contactRulesOf, isEmail, pickHint, cleanPhone, type CateringForm, type CateringQuestion } from '@/lib/catering';
 
 const INK = '#1F1712';
@@ -131,7 +132,7 @@ export default function CateringClient({ form, today }: { form: CateringForm; to
     for (const q of form.questions) {
       const v = answers[q.id];
       const empty = Array.isArray(v) ? v.length === 0 : !String(v ?? '').trim();
-      if (q.required && empty) e[q.id] = q.type === 'choice' ? 'Pick at least one.' : q.type === 'date' ? 'Pick a date.' : 'This is needed.';
+      if (q.required && empty) e[q.id] = q.type === 'choice' ? (q.maxPicks === 1 ? 'Pick one.' : 'Pick at least one.') : q.type === 'date' ? 'Pick a date.' : q.type === 'time' ? 'Pick a time.' : 'This is needed.';
     }
     return e;
   };
@@ -249,10 +250,35 @@ export default function CateringClient({ form, today }: { form: CateringForm; to
             </Box>
           </Card>
 
-          {form.questions.map((q) => {
+          {form.questions.map((q, index) => {
             const v = answers[q.id];
             const err = errors[q.id];
             const fieldId = `field-${q.id}`;
+            const prev = form.questions[index - 1];
+            const next = form.questions[index + 1];
+            // a time question right after a date question is shown inside the date's card
+            if (q.type === 'time' && prev?.type === 'date') return null;
+            const pairedTime = q.type === 'date' && next?.type === 'time' ? next : null;
+            if (pairedTime) {
+              const tv = answers[pairedTime.id];
+              const terr = errors[pairedTime.id];
+              return (
+                <Card key={q.id} id={`q-${q.id}`} error={Boolean(err || terr)}>
+                  <Box id={`q-${pairedTime.id}`} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 3fr) minmax(0, 2fr)' }, gap: 2, scrollMarginTop: 96 }}>
+                    <Box>
+                      <Label htmlFor={fieldId} text={q.label} required={q.required} help={q.help} />
+                      <CalendarField id={fieldId} label={q.label} value={typeof v === 'string' ? v : ''} min={today} required={q.required} error={err} onChange={(day) => setAnswer(q.id, day)} />
+                      <Err text={err} />
+                    </Box>
+                    <Box>
+                      <Label htmlFor={`field-${pairedTime.id}`} text={pairedTime.label} required={pairedTime.required} help={pairedTime.help} />
+                      <TimeField id={`field-${pairedTime.id}`} label={pairedTime.label} value={typeof tv === 'string' ? tv : ''} required={pairedTime.required} error={terr} onChange={(t) => setAnswer(pairedTime.id, t)} />
+                      <Err text={terr} />
+                    </Box>
+                  </Box>
+                </Card>
+              );
+            }
             return (
               <Card key={q.id} id={`q-${q.id}`} error={Boolean(err)}>
                 {q.type === 'choice' ? (
@@ -264,6 +290,11 @@ export default function CateringClient({ form, today }: { form: CateringForm; to
                   <>
                     <Label htmlFor={fieldId} text={q.label} required={q.required} help={q.help} />
                     <CalendarField id={fieldId} label={q.label} value={typeof v === 'string' ? v : ''} min={today} required={q.required} error={err} onChange={(day) => setAnswer(q.id, day)} />
+                  </>
+                ) : q.type === 'time' ? (
+                  <>
+                    <Label htmlFor={fieldId} text={q.label} required={q.required} help={q.help} />
+                    <TimeField id={fieldId} label={q.label} value={typeof v === 'string' ? v : ''} required={q.required} error={err} onChange={(t) => setAnswer(q.id, t)} />
                   </>
                 ) : q.type === 'address' ? (
                   <>

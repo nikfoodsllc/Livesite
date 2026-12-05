@@ -1,6 +1,6 @@
 import { getSiteUrl } from '@/lib/siteUrl';
 import { EMAIL_LOGO_CID } from '@/lib/emailLogo';
-import { formatDay, formatPhone, type CateringAnswer, type CateringContact } from '@/lib/catering';
+import { answerByRole, answerText, formatDay, formatPhone, pickedItems, type CateringAnswer, type CateringContact } from '@/lib/catering';
 
 /** What the team email about a new catering request shows. */
 export interface CateringRequestEmailInfo {
@@ -8,8 +8,14 @@ export interface CateringRequestEmailInfo {
   contact: CateringContact;
   eventDate: string;
   answers: CateringAnswer[];
-  /** the admin's Catering page */
-  adminUrl: string;
+  /** the admin's Catering page (team email only) */
+  adminUrl?: string;
+}
+
+export type CateringEmailAudience = 'team' | 'customer';
+
+export function getCateringCustomerEmailSubject(): string {
+  return 'We got your catering request - NikFoods';
 }
 
 const escapeHtml = (value: string): string =>
@@ -56,7 +62,8 @@ const row = (label: string, value: string) =>
  * The email the team gets when a customer sends the catering form. Light first, coloured blocks are table cells with a bgcolor,
  * the logo sits on its own dark strip (like the other NikFoods emails). Empty answers are left out.
  */
-export function getCateringRequestEmailTemplate(info: CateringRequestEmailInfo): string {
+export function getCateringRequestEmailTemplate(info: CateringRequestEmailInfo, audience: CateringEmailAudience = 'team'): string {
+  const forCustomer = audience === 'customer';
   const logoUrl = `cid:${EMAIL_LOGO_CID}`;
   const siteUrl = getSiteUrl();
   const { contact } = info;
@@ -66,13 +73,14 @@ export function getCateringRequestEmailTemplate(info: CateringRequestEmailInfo):
     contact.email ? row('Email', `<a href="mailto:${escapeHtml(contact.email)}" style="color:${C.brandText};">${escapeHtml(contact.email)}</a>`) : '',
   ].join('');
 
+  // event details: every non-menu answer (dates, times, text, address) and the Delivery or pickup choice
   const details = info.answers
-    .filter((a) => a.type !== 'choice' && typeof a.value === 'string' && a.value)
-    .map((a) => row(a.label, a.type === 'date' ? escapeHtml(formatDay(a.value as string)) : lines(a.value as string)))
+    .filter((a) => (a.type !== 'choice' || a.role === 'service') && answerText(a))
+    .map((a) => row(a.label, lines(answerText(a))))
     .join('');
 
   const picks = info.answers
-    .filter((a) => a.type === 'choice' && Array.isArray(a.value) && a.value.length > 0)
+    .filter((a) => a.type === 'choice' && a.role !== 'service' && Array.isArray(a.value) && a.value.length > 0)
     .map(
       (a) => `<div style="margin:0 0 10px;">
         <div style="font-size:13px;font-weight:800;color:${C.text};margin-bottom:4px;">${escapeHtml(a.label)}</div>
@@ -83,7 +91,13 @@ export function getCateringRequestEmailTemplate(info: CateringRequestEmailInfo):
     )
     .join('');
 
-  const preview = `${contact.name || 'A customer'} asked for catering${info.eventDate ? ` on ${formatDay(info.eventDate)}` : ''}.`;
+  const time = answerByRole(info.answers, 'eventTime');
+  const when = info.eventDate ? `${formatDay(info.eventDate)}${time ? ` at ${time}` : ''}` : '';
+  const firstName = (contact.name || '').trim().split(/\s+/)[0] || '';
+  const preview = forCustomer
+    ? `We got your catering request${when ? ` for ${when}` : ''}. Here is what you picked.`
+    : `${contact.name || 'A customer'} asked for catering${when ? ` on ${when}` : ''}.`;
+  const pickCount = pickedItems(info.answers).length;
 
   return `<!DOCTYPE html>
 <html lang="en" style="color-scheme:light dark;supported-color-schemes:light dark;">
@@ -92,7 +106,7 @@ export function getCateringRequestEmailTemplate(info: CateringRequestEmailInfo):
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
-<title>${escapeHtml(getCateringRequestEmailSubject(info))}</title>
+<title>${escapeHtml(forCustomer ? getCateringCustomerEmailSubject() : getCateringRequestEmailSubject(info))}</title>
 <style>
   :root { color-scheme: light dark; supported-color-schemes: light dark; }
   body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
@@ -118,25 +132,35 @@ export function getCateringRequestEmailTemplate(info: CateringRequestEmailInfo):
 
   <tr><td class="px" align="center" bgcolor="${C.card}" style="padding:16px 32px 4px;background:${C.card};">
     <div style="font-size:12px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:${C.brandText};margin-bottom:4px;">Catering request ${escapeHtml(info.requestNo)}</div>
-    <div class="hero-h" style="font-size:28px;line-height:34px;font-weight:800;color:${C.text};">${escapeHtml(contact.name || 'New request')}</div>
-    ${info.eventDate ? `<div style="font-size:15px;line-height:22px;color:${C.body};margin-top:4px;">Event on <strong style="color:${C.text};">${escapeHtml(formatDay(info.eventDate))}</strong></div>` : ''}
+    ${
+      forCustomer
+        ? `<div class="hero-h" style="font-size:28px;line-height:34px;font-weight:800;color:${C.text};">Thank you${firstName ? `, ${escapeHtml(firstName)}` : ''}!</div>
+    <div style="font-size:15px;line-height:22px;color:${C.body};margin-top:4px;">We got your request and will be in touch soon. Here is what you sent us.</div>`
+        : `<div class="hero-h" style="font-size:28px;line-height:34px;font-weight:800;color:${C.text};">${escapeHtml(contact.name || 'New request')}</div>
+    ${when ? `<div style="font-size:15px;line-height:22px;color:${C.body};margin-top:4px;">Event on <strong style="color:${C.text};">${escapeHtml(when)}</strong></div>` : ''}`
+    }
   </td></tr>
 
-  ${box('Contact', `<table role="presentation" cellpadding="0" cellspacing="0">${contactRows}</table>`)}
+  ${box(forCustomer ? 'Your details' : 'Contact', `<table role="presentation" cellpadding="0" cellspacing="0">${contactRows}</table>`)}
   ${details ? box('Event', `<table role="presentation" cellpadding="0" cellspacing="0">${details}</table>`) : ''}
-  ${box('Menu picks', picks || `<div style="font-size:14px;color:${C.muted};">No menu items picked.</div>`)}
+  ${box(forCustomer ? `Your menu picks${pickCount ? ` (${pickCount})` : ''}` : 'Menu picks', picks || `<div style="font-size:14px;color:${C.muted};">No menu items picked.</div>`)}
 
-  <tr><td class="px" align="center" bgcolor="${C.card}" style="padding:16px 32px 4px;background:${C.card};">
+  ${
+    forCustomer
+      ? `<tr><td class="px" align="center" bgcolor="${C.card}" style="padding:16px 32px 4px;background:${C.card};">
+    <div style="font-size:14px;line-height:21px;color:${C.body};">Questions or changes? Write to <a href="mailto:support@nikfoods.com" style="color:${C.brandText};font-weight:700;">support@nikfoods.com</a></div>
+  </td></tr>`
+      : `  <tr><td class="px" align="center" bgcolor="${C.card}" style="padding:16px 32px 4px;background:${C.card};">
     <table role="presentation" class="btn" cellpadding="0" cellspacing="0" style="border-collapse:separate;"><tr>
       <td align="center" bgcolor="${C.brand}" style="border-radius:14px;background:${C.brand};border:2px solid ${C.brand};">
-        <a href="${escapeHtml(info.adminUrl)}" style="display:inline-block;padding:10px 30px;font-size:16px;font-weight:800;color:${C.onBrand};border-radius:14px;">Open in admin &rarr;</a>
+        <a href="${escapeHtml(info.adminUrl ?? '')}" style="display:inline-block;padding:10px 30px;font-size:16px;font-weight:800;color:${C.onBrand};border-radius:14px;">Open in admin &rarr;</a>
       </td>
     </tr></table>
-  </td></tr>
-
+  </td></tr>`
+  }
   ${logoStrip(logoUrl, 100, '18px 32px 4px')}
   <tr><td class="px" align="center" bgcolor="${C.card}" style="padding:6px 32px 12px;background:${C.card};">
-    <div style="font-size:12px;color:${C.muted};">NikFoods team notice &middot; <a href="${siteUrl}" style="color:${C.brandText};">nikfoods.com</a></div>
+    <div style="font-size:12px;color:${C.muted};">${forCustomer ? 'NikFoods catering' : 'NikFoods team notice'} &middot; <a href="${siteUrl}" style="color:${C.brandText};">nikfoods.com</a></div>
   </td></tr>
 </table>
 

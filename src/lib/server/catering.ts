@@ -27,6 +27,7 @@ export interface CateringRequestDoc {
   /** the team's own notes */
   notes: string;
   teamEmail?: { sentAt?: Date; error?: string };
+  customerEmail?: { sentAt?: Date; error?: string };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -75,10 +76,10 @@ export async function insertCateringRequest(doc: Omit<CateringRequestDoc, 'reque
   }
 }
 
-export async function recordTeamEmail(requestNo: string, result: { success: boolean; error?: string }): Promise<void> {
+export async function recordTeamEmail(requestNo: string, result: { success: boolean; error?: string }, field: 'teamEmail' | 'customerEmail' = 'teamEmail'): Promise<void> {
   try {
     const col = await requests();
-    await col.updateOne({ requestNo } as never, { $set: { teamEmail: result.success ? { sentAt: new Date() } : { error: result.error ?? 'failed' } } } as never);
+    await col.updateOne({ requestNo } as never, { $set: { [field]: result.success ? { sentAt: new Date() } : { error: result.error ?? 'failed' } } } as never);
   } catch {
     /* only a record */
   }
