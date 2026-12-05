@@ -1,8 +1,8 @@
 'use client';
 
 import { useRef, useState, type ReactNode } from 'react';
-import { Alert, Box, ButtonBase, CircularProgress, Container, TextField, Typography } from '@mui/material';
-import { IconCheck, IconCircleCheck } from '@tabler/icons-react';
+import { Alert, Box, ButtonBase, CircularProgress, Container, Switch, TextField, Typography } from '@mui/material';
+import { IconCheck, IconCircleCheck, IconLeaf } from '@tabler/icons-react';
 import CalendarField from './CalendarField';
 import AddressField from './AddressField';
 import TimeField from './TimeField';
@@ -42,6 +42,21 @@ function Label({ htmlFor, text, required, hint, help }: { htmlFor?: string; text
 
 const fieldSx = { '& .MuiOutlinedInput-root': { borderRadius: '14px', backgroundColor: '#fff', fontSize: 16 } } as const;
 const Err = ({ text }: { text?: string }) => (text ? <Typography role="alert" sx={{ color: '#C0392B', fontSize: 13, mt: 1 }}>{text}</Typography> : null);
+
+/** The usual Indian food mark: a square with a dot, green for veg, red for non-veg. */
+function FoodMark({ mark }: { mark: 'veg' | 'nonveg' }) {
+  const color = mark === 'veg' ? '#1E8E3E' : '#B3261E';
+  return (
+    <Box
+      component="span"
+      role="img"
+      aria-label={mark === 'veg' ? 'Veg' : 'Non-veg'}
+      sx={{ width: 14, height: 14, flexShrink: 0, ml: 'auto', border: `1.5px solid ${color}`, borderRadius: '3px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Box component="span" sx={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: color }} />
+    </Box>
+  );
+}
 
 /** The menu options of one section as tappable pills. One pick replaces the other; at the limit the rest wait. */
 function Choices({ question, value, onChange }: { question: CateringQuestion; value: string[]; onChange: (v: string[]) => void }) {
@@ -90,6 +105,7 @@ function Choices({ question, value, onChange }: { question: CateringQuestion; va
               {on && <IconCheck size={14} color="#F6D58E" stroke={3} />}
             </Box>
             <span>{option}</span>
+            {question.optionMarks?.[option] && <FoodMark mark={question.optionMarks[option]} />}
           </ButtonBase>
         );
       })}
@@ -105,6 +121,31 @@ export default function CateringClient({ form, today }: { form: CateringForm; to
   const rules = contactRulesOf(form);
   const [contact, setContact] = useState({ name: '', phone: '', email: '' });
   const [answers, setAnswers] = useState<Answers>({});
+  // Veg only: non-veg menu items are hidden (and unpicked); a section left with nothing is hidden
+  const [vegOnly, setVegOnly] = useState(false);
+  const hasNonVeg = form.questions.some((q) => Object.values(q.optionMarks ?? {}).includes('nonveg'));
+  const shown: CateringForm = vegOnly
+    ? {
+        ...form,
+        questions: form.questions.flatMap((q) => {
+          if (q.type !== 'choice' || !q.optionMarks) return [q];
+          const options = (q.options ?? []).filter((o) => q.optionMarks?.[o] !== 'nonveg');
+          return options.length ? [{ ...q, options }] : [];
+        }),
+      }
+    : form;
+  const changeVegOnly = (on: boolean) => {
+    setVegOnly(on);
+    if (!on) return;
+    setAnswers((a) => {
+      const next: Answers = { ...a };
+      for (const q of form.questions) {
+        const v = next[q.id];
+        if (Array.isArray(v) && q.optionMarks) next[q.id] = v.filter((o) => q.optionMarks?.[o] !== 'nonveg');
+      }
+      return next;
+    });
+  };
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState('');
@@ -129,7 +170,7 @@ export default function CateringClient({ form, today }: { form: CateringForm; to
     const email = contact.email.trim();
     if ((rules.email && !email) || (email && !isEmail(email))) e.email = 'Enter a valid email.';
     if (!e.phone && !e.email && !phone && !email) e.phone = 'Enter a phone number or an email.';
-    for (const q of form.questions) {
+    for (const q of shown.questions) {
       const v = answers[q.id];
       const empty = Array.isArray(v) ? v.length === 0 : !String(v ?? '').trim();
       if (q.required && empty) e[q.id] = q.type === 'choice' ? (q.maxPicks === 1 ? 'Pick one.' : 'Pick at least one.') : q.type === 'date' ? 'Pick a date.' : q.type === 'time' ? 'Pick a time.' : 'This is needed.';
@@ -209,6 +250,17 @@ export default function CateringClient({ form, today }: { form: CateringForm; to
             <input ref={honeypot} name="website" tabIndex={-1} autoComplete="off" />
           </Box>
 
+          {hasNonVeg && (
+            <Box
+              component="label"
+              sx={{ alignSelf: 'center', display: 'inline-flex', alignItems: 'center', gap: 1, pl: 1.5, pr: 0.5, py: 0.5, mb: 0.5, borderRadius: 999, cursor: 'pointer', backgroundColor: vegOnly ? '#E8F3EA' : '#fff', border: `1px solid ${vegOnly ? '#1E8E3E' : 'rgba(31,23,18,0.14)'}`, transition: `all 250ms ${EASE}` }}
+            >
+              <IconLeaf size={18} color="#1E8E3E" stroke={1.9} />
+              <Typography component="span" sx={{ fontWeight: 600, fontSize: 15, color: INK }}>Veg only</Typography>
+              <Switch checked={vegOnly} onChange={(e) => changeVegOnly(e.target.checked)} inputProps={{ 'aria-label': 'Veg only' }} sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: '#1E8E3E' }, '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: '#1E8E3E' } }} />
+            </Box>
+          )}
+
           <Card id="catering-contact" error={Boolean(errors.name || errors.phone || errors.email)}>
             <Label text="Your details" />
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
@@ -250,12 +302,12 @@ export default function CateringClient({ form, today }: { form: CateringForm; to
             </Box>
           </Card>
 
-          {form.questions.map((q, index) => {
+          {shown.questions.map((q, index) => {
             const v = answers[q.id];
             const err = errors[q.id];
             const fieldId = `field-${q.id}`;
-            const prev = form.questions[index - 1];
-            const next = form.questions[index + 1];
+            const prev = shown.questions[index - 1];
+            const next = shown.questions[index + 1];
             // a time question right after a date question is shown inside the date's card
             if (q.type === 'time' && prev?.type === 'date') return null;
             const pairedTime = q.type === 'date' && next?.type === 'time' ? next : null;
