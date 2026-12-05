@@ -1,12 +1,14 @@
 import { ObjectId } from 'mongodb';
 import { db } from '@/lib/server/db';
 import { pushMode } from './config';
-import { MAX_SELECTED, sendMenuCampaign, sendSelectedCampaign } from './campaigns';
+import { MAX_SELECTED, getLatestAppVersion, sendMenuCampaign, sendSelectedCampaign, sendUpdateCampaign, type StorePlatform } from './campaigns';
 import { checkText } from './templates';
 import { checkSendAt, dueAction, MAX_WAITING, STUCK_AFTER_MS, type ScheduleStatus } from './scheduledRules';
 
 /**
- * App notifications an admin writes now and the site sends later (collection pushSchedules).
+ * App notifications an admin writes now and the site sends later (collection pushSchedules): a menu message (everyone / chosen
+ * customers) or an "update the app" notice (kind 'update', per store). An update notice goes, at its moment, to the phones that are
+ * still on an older version than the newest one saved then (so people who updated in the meantime are left out).
  * The cron /api/cron/push-scheduled runs every minute and sends each one whose moment has come, through the same code as Send now
  * (so the customer's own switches, the PUSH setting and the history are the same). Each send is claimed first, so two runs never
  * send it twice; one stuck mid-send is marked failed, never sent again.
@@ -21,6 +23,9 @@ export interface ScheduledRow {
   /** everyone on the menu alerts list, or the customers the admin picked */
   audience: 'all' | 'specific';
   chosen: number;
+  /** 'update' = the "new app version" notice for one store */
+  kind: 'menu' | 'update';
+  platform?: StorePlatform;
   by: string;
   sent?: number;
   failed?: number;
@@ -43,6 +48,8 @@ function out(r: Record<string, unknown>): ScheduledRow {
     status: String(r.status ?? 'scheduled') as ScheduleStatus,
     audience: r.audience === 'specific' ? 'specific' : 'all',
     chosen: Array.isArray(r.userIds) ? r.userIds.length : 0,
+    kind: r.kind === 'update' ? 'update' : 'menu',
+    ...(r.kind === 'update' ? { platform: r.platform === 'android' ? 'android' : 'ios' } : {}),
     by: String(r.byName ?? ''),
     ...(typeof r.sent === 'number' ? { sent: r.sent } : {}),
     ...(typeof r.failed === 'number' ? { failed: r.failed } : {}),
@@ -60,13 +67,16 @@ export async function listScheduled(): Promise<{ waiting: ScheduledRow[]; recent
   return { waiting: waiting.map(out), recent: recent.map(out) };
 }
 
-export async function createScheduled(input: { title: unknown; body: unknown; sendAt: unknown; userIds?: unknown; adminId: string; adminName?: string }): Promise<{ ok: true; row: ScheduledRow } | { ok: false; status: number; error: string }> {
+export async function createScheduled(input: { title: unknown; body: unknown; sendAt: unknown; userIds?: unknown; kind?: unknown; platform?: unknown; adminId: string; adminName?: string }): Promise<{ ok: true; row: ScheduledRow } | { ok: false; status: number; error: string }> {
   const text = checkText(input.title, input.body);
   if (!text.ok) return { ok: false, status: 400, error: text.error };
   const when = checkSendAt(input.sendAt);
   if (!when.ok) return { ok: false, status: 400, error: when.error };
+  const isUpdate = input.kind === 'update';
+  const platform: StorePlatform = input.platform === 'android' ? 'android' : 'ios';
+  if (isUpdate && !(await getLatestAppVersion(platform))) return { ok: false, status: 409, error: 'Save the newest app version first.' };
   let userIds: string[] | undefined;
-  if (input.userIds !== undefined) {
+  if (!isUpdate && input.userIds !== undefined) {
     if (!Array.isArray(input.userIds) || input.userIds.length === 0) return { ok: false, status: 400, error: 'Choose at least one customer.' };
     userIds = [...new Set(input.userIds.map((v) => String(v ?? '').trim()).filter((v) => /^[A-Za-z0-9]{8,40}$/.test(v)))];
     if (userIds.length === 0) return { ok: false, status: 400, error: 'Choose at least one customer.' };
@@ -83,6 +93,7 @@ export async function createScheduled(input: { title: unknown; body: unknown; se
     sendAt: when.sendAt,
     audience: userIds ? 'specific' : 'all',
     ...(userIds ? { userIds } : {}),
+    ...(isUpdate ? { kind: 'update', platform } : {}),
     status: 'scheduled' as ScheduleStatus,
     by: input.adminId,
     byName: input.adminName ?? '',
@@ -136,10 +147,18 @@ export async function runScheduledPushes(now: Date = new Date()): Promise<Schedu
     }
     try {
       const common = { title: doc.title, body: doc.body, adminId: String(doc.by ?? ''), adminName: String(doc.byName ?? ''), scheduledId: String(id) };
-      const r = doc.audience === 'specific' ? await sendSelectedCampaign({ ...common, userIds: doc.userIds }) : await sendMenuCampaign({ ...common, confirmAgain: true });
+      const r =
+        doc.kind === 'update'
+          ? await sendUpdateCampaign({ ...common, platform: doc.platform === 'android' ? 'android' : 'ios', confirmAgain: true })
+          : doc.audience === 'specific'
+            ? await sendSelectedCampaign({ ...common, userIds: doc.userIds })
+            : await sendMenuCampaign({ ...common, confirmAgain: true });
       if (r.ok) {
         await finish({ status: 'sent', sentAt: new Date(), campaignId: r.campaignId, sent: r.summary.sent, failed: r.summary.failed, mode: r.summary.mode });
         result.sent += 1;
+      } else if (doc.kind === 'update' && r.code === 'nobody') {
+        // everyone updated before the moment came: nothing to send, and not a failure
+        await finish({ status: 'cancelled', error: 'Every phone had already updated, so nothing was sent.' });
       } else {
         await finish({ status: 'failed', error: r.error });
         result.failed += 1;

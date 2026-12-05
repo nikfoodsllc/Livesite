@@ -146,7 +146,7 @@ export async function updateAudience(latest: string, platform: StorePlatform = '
 }
 
 /** Sends "update the app" to the phones that are on a version older than the one the admin saved. Tapping it opens the App Store. */
-export async function sendUpdateCampaign(input: { title?: unknown; body?: unknown; adminId: string; adminName?: string; confirmAgain?: boolean; platform?: StorePlatform }): Promise<CampaignResult> {
+export async function sendUpdateCampaign(input: { title?: unknown; body?: unknown; adminId: string; adminName?: string; confirmAgain?: boolean; platform?: StorePlatform; scheduledId?: string }): Promise<CampaignResult> {
   const platform: StorePlatform = input.platform === 'android' ? 'android' : 'ios';
   const text = checkText(input.title || UPDATE_TITLE, input.body || (platform === 'android' ? UPDATE_BODY_ANDROID : UPDATE_BODY));
   if (!text.ok) return { ok: false, status: 400, error: text.error };
@@ -168,7 +168,7 @@ export async function sendUpdateCampaign(input: { title?: unknown; body?: unknow
   const _id = new ObjectId();
   const campaignId = String(_id);
   const summary = await sendPush({ userIds, kind: 'updates', title: text.title, body: text.body, data: { type: 'update' }, onlyTokens: older.map((p) => p.token), log: { campaignId, event: 'update_campaign' } });
-  await c.insertOne({ _id, kind: 'update', platform, title: text.title, body: text.body, latestVersion: latest, sentAt: new Date(), by: input.adminId, byName: input.adminName ?? '', audience: userIds.length, sent: summary.sent, failed: summary.failed, mode: summary.mode } as never);
+  await c.insertOne({ _id, kind: 'update', platform, title: text.title, body: text.body, latestVersion: latest, sentAt: new Date(), by: input.adminId, byName: input.adminName ?? '', audience: userIds.length, sent: summary.sent, failed: summary.failed, mode: summary.mode, ...(input.scheduledId ? { scheduledId: input.scheduledId } : {}) } as never);
   return { ok: true, summary, campaignId };
 }
 

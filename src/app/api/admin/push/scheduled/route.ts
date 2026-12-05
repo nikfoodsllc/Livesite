@@ -16,12 +16,12 @@ export async function GET(request: NextRequest) {
   }
 }
 
-/** POST { title, body, sendAt (ISO), userIds?, adminName? }: schedule a notification (to everyone on the menu alerts list, or to the chosen customers). */
+/** POST { title, body, sendAt (ISO), userIds?, kind?, platform?, adminName? }: schedule a notification (to everyone on the menu alerts list, to the chosen customers, or kind 'update': the app update notice for platform ios/android). */
 export async function POST(request: NextRequest) {
   const auth = requireAdminWithId(request);
   if ('error' in auth) return auth.error;
-  const body = (await request.json().catch(() => ({}))) as { title?: unknown; body?: unknown; sendAt?: unknown; userIds?: unknown; adminName?: unknown };
-  const r = await createScheduled({ title: body.title, body: body.body, sendAt: body.sendAt, userIds: body.userIds, adminId: auth.adminId, adminName: typeof body.adminName === 'string' ? body.adminName.slice(0, 60) : '' });
+  const body = (await request.json().catch(() => ({}))) as { title?: unknown; body?: unknown; sendAt?: unknown; userIds?: unknown; kind?: unknown; platform?: unknown; adminName?: unknown };
+  const r = await createScheduled({ title: body.title, body: body.body, sendAt: body.sendAt, userIds: body.userIds, kind: body.kind, platform: body.platform, adminId: auth.adminId, adminName: typeof body.adminName === 'string' ? body.adminName.slice(0, 60) : '' });
   if (!r.ok) return NextResponse.json({ success: false, error: r.error }, { status: r.status });
   return NextResponse.json({ success: true, data: r.row });
 }
