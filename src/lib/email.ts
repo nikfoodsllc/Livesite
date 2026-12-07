@@ -18,7 +18,7 @@ import {
 // Initialize email analytics (this will be called when the module is imported)
 import '@/lib/emailAnalyticsInit';
 import { EMAIL_LOGO_CID, EMAIL_LOGO_FILENAME, EMAIL_LOGO_PNG_BASE64 } from '@/lib/emailLogo';
-import { EMAIL_BADGE_CID, EMAIL_BADGE_FILENAME, EMAIL_BADGE_PNG_BASE64 } from '@/lib/emailAppBadge';
+import { EMAIL_BADGE_CID, EMAIL_BADGE_FILENAME, EMAIL_BADGE_PNG_BASE64, EMAIL_SHOWS_PLAY_BADGE, PLAY_BADGE_CID, PLAY_BADGE_FILENAME, PLAY_BADGE_PNG_BASE64 } from '@/lib/emailAppBadge';
 import { isQuoteOrder } from '@/lib/quoteOrder';
 import { markTestSubject } from '@/lib/emailSubject';
 import { getReplyTo } from '@/lib/replyTo';
@@ -49,7 +49,7 @@ type TransactionalEmailParams = {
   category?: string;
   /** Attach the NikFoods logo as an inline image (the HTML references it as src="cid:nikfoods-logo"). */
   inlineLogo?: boolean;
-  /** Also attach the App Store badge (the HTML references it as src="cid:app-store-badge"). */
+  /** Also attach the store badges (the HTML references them as src="cid:app-store-badge" and, while Android is on, "cid:google-play-badge"). */
   inlineAppBadge?: boolean;
 };
 
@@ -153,6 +153,9 @@ async function sendOneEmail(
               ...(params.inlineAppBadge
                 ? [{ filename: EMAIL_BADGE_FILENAME, type: 'image/png', content: Buffer.from(EMAIL_BADGE_PNG_BASE64, 'base64'), disposition: 'inline' as const, content_id: EMAIL_BADGE_CID }]
                 : []),
+              ...(params.inlineAppBadge && EMAIL_SHOWS_PLAY_BADGE
+                ? [{ filename: PLAY_BADGE_FILENAME, type: 'image/png', content: Buffer.from(PLAY_BADGE_PNG_BASE64, 'base64'), disposition: 'inline' as const, content_id: PLAY_BADGE_CID }]
+                : []),
             ]
           : undefined,
     });
@@ -178,6 +181,9 @@ async function sendOneEmail(
               : []),
             ...(params.inlineAppBadge
               ? [{ filename: EMAIL_BADGE_FILENAME, contentType: 'image/png', content: Buffer.from(EMAIL_BADGE_PNG_BASE64, 'base64'), contentId: EMAIL_BADGE_CID }]
+              : []),
+            ...(params.inlineAppBadge && EMAIL_SHOWS_PLAY_BADGE
+              ? [{ filename: PLAY_BADGE_FILENAME, contentType: 'image/png', content: Buffer.from(PLAY_BADGE_PNG_BASE64, 'base64'), contentId: PLAY_BADGE_CID }]
               : []),
           ]
         : undefined,

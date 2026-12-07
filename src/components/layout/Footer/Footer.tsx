@@ -2,8 +2,8 @@
 
 import Image from 'next/image';
 import { Box, Container, Typography, Link, IconButton } from '@mui/material';
-import { IconArrowUp, IconBrandApple, IconBrandFacebook, IconBrandInstagram, IconLock } from '@tabler/icons-react';
-import { APP_STORE_URL } from '@/lib/appStore';
+import { IconArrowUp, IconBrandFacebook, IconBrandInstagram, IconDeviceMobile, IconLock } from '@tabler/icons-react';
+import { APP_LINK_PATH } from '@/lib/appStore';
 
 const GOLD = '#D9B26A';
 const CREAM = '#EADFCB';
@@ -146,10 +146,8 @@ export default function Footer() {
               </IconButton>
             </Box>
             <Link
-              href={APP_STORE_URL}
-              target="_blank"
-              rel="noopener"
-              aria-label="Get the NikFoods app on the App Store"
+              href={APP_LINK_PATH}
+              aria-label="Get the NikFoods app"
               sx={{
                 mt: 2.5,
                 display: 'inline-flex',
@@ -169,7 +167,7 @@ export default function Footer() {
                 '&:focus-visible': { outline: `2px solid ${CREAM}`, outlineOffset: 3 },
               }}
             >
-              <IconBrandApple size={20} />
+              <IconDeviceMobile size={20} />
               Get the app
             </Link>
           </Box>
