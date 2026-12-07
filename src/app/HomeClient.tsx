@@ -1592,7 +1592,7 @@ export default function HomeClient({ initialMenu = null }: { initialMenu?: HomeM
       <Box component="main" sx={{ flex: 1 }}>
 
         {/* The app, right above the banners */}
-        {/* "Get the NikFoods app" popup (staging only until the Android app is live, see lib/appStore.ts) */}
+        {/* "Get the NikFoods app" popup (which stores it offers: APP_PROMO_STORES in lib/appStore.ts) */}
         <Suspense fallback={null}>
           <AppPromo />
         </Suspense>

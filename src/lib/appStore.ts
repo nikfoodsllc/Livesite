@@ -18,10 +18,10 @@ export function platformFromUserAgent(ua: string | null | undefined): AppPlatfor
 }
 
 /**
- * Which apps the "Get the app" popup and the /app link offer, on every site (live and dev alike, so dev shows exactly what ships).
- * Android stays off until the app is live on Google Play: then set android to true and release.
+ * Which apps the "Get the app" popup, the /app link, the footer button and the app badges in our emails offer, on every site (live
+ * and dev alike, so dev shows exactly what ships). Android is on since the app went live on Google Play.
  */
-export const APP_PROMO_STORES = { ios: true, android: false } as const;
+export const APP_PROMO_STORES = { ios: true, android: true } as const;
 
 /** The store page for this phone, or null when there is none to offer (a computer, or a store that is switched off). */
 export function storeUrlFor(platform: AppPlatform): string | null {

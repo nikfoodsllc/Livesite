@@ -2,7 +2,7 @@ import { Resend } from 'resend';
 import { MailtrapClient } from 'mailtrap';
 import { getCommunicationEmailTemplate } from '@/templates/communication';
 import { EMAIL_LOGO_CID, EMAIL_LOGO_FILENAME, EMAIL_LOGO_PNG_BASE64 } from '@/lib/emailLogo';
-import { EMAIL_BADGE_CID, EMAIL_BADGE_FILENAME, EMAIL_BADGE_PNG_BASE64, withAppBadge } from '@/lib/emailAppBadge';
+import { EMAIL_BADGE_CID, EMAIL_BADGE_FILENAME, EMAIL_BADGE_PNG_BASE64, PLAY_BADGE_CID, PLAY_BADGE_FILENAME, PLAY_BADGE_PNG_BASE64, withAppBadge } from '@/lib/emailAppBadge';
 import { markTestSubject } from '@/lib/emailSubject';
 import { getReplyTo } from '@/lib/replyTo';
 import { htmlToText, wrapHtmlDocument } from '@/lib/communications/rules';
@@ -23,12 +23,13 @@ export function withUnsubscribe(html: string, url: string): string {
 
 /**
  * The pictures an email carries as attachments, referenced in the HTML as cid:...: the NikFoods logo (always in the standard design,
- * in a custom design only when it uses it) and the App Store badge (only when a custom design uses cid:app-store-badge).
+ * in a custom design only when it uses it) and the store badges (when the HTML uses cid:app-store-badge or cid:google-play-badge).
  */
 export function communicationAttachments(html: string, custom: boolean): Array<{ filename: string; cid: string; content: Buffer }> {
   const out: Array<{ filename: string; cid: string; content: Buffer }> = [];
   if (!custom || html.includes(`cid:${EMAIL_LOGO_CID}`)) out.push({ filename: EMAIL_LOGO_FILENAME, cid: EMAIL_LOGO_CID, content: Buffer.from(EMAIL_LOGO_PNG_BASE64, 'base64') });
   if (html.includes(`cid:${EMAIL_BADGE_CID}`)) out.push({ filename: EMAIL_BADGE_FILENAME, cid: EMAIL_BADGE_CID, content: Buffer.from(EMAIL_BADGE_PNG_BASE64, 'base64') });
+  if (html.includes(`cid:${PLAY_BADGE_CID}`)) out.push({ filename: PLAY_BADGE_FILENAME, cid: PLAY_BADGE_CID, content: Buffer.from(PLAY_BADGE_PNG_BASE64, 'base64') });
   return out;
 }
 
